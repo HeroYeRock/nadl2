@@ -14,6 +14,8 @@ interface Props {
   onView?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  /** 다른 사람 일정을 함께 편집 중이면 true (배지 표시, 삭제 대신 나가기) */
+  shared?: boolean;
 }
 
 const REGION_COLOR: Record<string, string> = {
@@ -27,7 +29,7 @@ const REGION_COLOR: Record<string, string> = {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export function TripCard({ trip, onPress, showActions, onView, onEdit, onDelete }: Props) {
+export function TripCard({ trip, onPress, showActions, onView, onEdit, onDelete, shared }: Props) {
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const { total, filled } = countTripSlots(trip);
@@ -48,6 +50,12 @@ export function TripCard({ trip, onPress, showActions, onView, onEdit, onDelete 
     >
       <View style={[styles.mapStub, { backgroundColor: color }]}>
         <Ionicons name="location" size={22} color="white" />
+        {shared ? (
+          <View style={styles.sharedBadge}>
+            <Ionicons name="people" size={11} color="white" />
+            <Text style={styles.sharedBadgeText}>함께 편집</Text>
+          </View>
+        ) : null}
         <View style={styles.pinSmall} />
         <View style={styles.routeLine} />
       </View>
@@ -84,7 +92,7 @@ export function TripCard({ trip, onPress, showActions, onView, onEdit, onDelete 
             </Pressable>
             {onDelete ? (
               <Pressable onPress={onDelete} style={styles.deleteBtn} hitSlop={8}>
-                <Ionicons name="trash-outline" size={16} color={Colors.error} />
+                <Ionicons name={shared ? "exit-outline" : "trash-outline"} size={16} color={Colors.error} />
               </Pressable>
             ) : null}
           </View>
@@ -119,6 +127,19 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
+  sharedBadge: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 10,
+    backgroundColor: "rgba(0,0,0,0.28)",
+  },
+  sharedBadgeText: { color: "white", fontSize: 10, fontWeight: "900" },
   mapStub: {
     height: 92,
     padding: 14,

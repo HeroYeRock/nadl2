@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TripMap } from "@/components/map/TripMap";
 import { CalendarPicker } from "@/components/ui/CalendarPicker";
 import { AIRecommendSheet } from "@/components/trip/AIRecommendSheet";
+import { CollabSheet } from "@/components/trip/CollabSheet";
 import { AddPlaceInline } from "@/components/trip/AddPlaceInline";
 import { TimelineItem } from "@/components/trip/TimelineItem";
 import { Colors } from "@/constants/colors";
@@ -54,6 +55,7 @@ export default function TripDetailScreen() {
   const [addOpen, setAddOpen] = useState(false);
   const [addSlot, setAddSlot] = useState<SlotId | undefined>(undefined);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [collabOpen, setCollabOpen] = useState(false);
   const [pendingStart, setPendingStart] = useState<string>();
   const [pendingEnd, setPendingEnd] = useState<string>();
   const { trip, stats, removePlace, deleteSlot, setSlotTime, updateTrip } = useTrip(id);
@@ -211,9 +213,18 @@ export default function TripDetailScreen() {
             <Pressable onPress={() => router.back()} style={styles.backButton}>
               <Ionicons name="chevron-back" size={22} color="white" />
             </Pressable>
-            <Pressable onPress={shareTrip} style={styles.backButton}>
-              <Ionicons name="share-outline" size={20} color="white" />
-            </Pressable>
+            <View style={styles.heroActions}>
+              <Pressable
+                onPress={() => setCollabOpen(true)}
+                style={styles.backButton}
+                accessibilityLabel="함께 편집"
+              >
+                <Ionicons name="people-outline" size={20} color="white" />
+              </Pressable>
+              <Pressable onPress={shareTrip} style={styles.backButton} accessibilityLabel="공유">
+                <Ionicons name="share-outline" size={20} color="white" />
+              </Pressable>
+            </View>
           </View>
           <Text style={styles.region}>{region?.label ?? "여행"} · {trip.duration}일</Text>
           <View style={styles.titleRow}>
@@ -374,6 +385,8 @@ export default function TripDetailScreen() {
         </View>
       </ScrollView>
 
+      <CollabSheet trip={trip} visible={collabOpen} onClose={() => setCollabOpen(false)} />
+
       <AIRecommendSheet
         recommendation={ai.recommendation}
         isLoading={ai.isLoading}
@@ -438,6 +451,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark,
     paddingHorizontal: 20,
     paddingBottom: 24,
+  },
+  heroActions: {
+    flexDirection: "row",
+    gap: 8,
   },
   heroTop: {
     flexDirection: "row",
