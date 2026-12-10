@@ -13,6 +13,10 @@ Supabase Dashboard → SQL Editor 에서 `supabase/migrations/0001_init.sql` 의
 - RLS 정책 (본인 데이터만)
 - 신규 가입 시 profile 자동 생성 트리거
 
+이후 `supabase/migrations/` 의 나머지 파일도 번호 순서대로 실행 (0002 ~ 0007).
+- `0006_keepalive.sql`: 무료 플랜 자동 일시정지 방지 heartbeat
+- `0007_trip_members.sql`: 함께 편집 (초대 링크 → 권한 요청 → 승인, Realtime)
+
 ### 1-2. Auth 설정
 Dashboard → Authentication → Providers
 - **Email** 활성 (필수)

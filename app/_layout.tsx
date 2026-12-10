@@ -1,10 +1,11 @@
 import "react-native-gesture-handler";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { Stack, useGlobalSearchParams, useRouter, useSegments } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StatusBar, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Colors } from "@/constants/colors";
 import { getCurrentSession, onAuthChange } from "@/services/auth";
+import { savePendingJoin, takePendingJoin } from "@/services/collab";
 import { useTripStore } from "@/stores/tripStore";
 import type { Session } from "@supabase/supabase-js";
 
@@ -13,6 +14,7 @@ export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const segments = useSegments();
   const router = useRouter();
+  const params = useGlobalSearchParams<{ trip?: string; code?: string }>();
 
   useEffect(() => {
     getCurrentSession().then((s) => {
@@ -28,11 +30,22 @@ export default function RootLayout() {
     const inAuthGroup = first === "login";
     const inCallback = first === "auth-callback";
     const inShare = first === "share";
+    const inJoin = first === "join";
 
     // 콜백 라우트는 세션 유무와 무관하게 통과 (OAuth 토큰 처리해야 함)
     if (inCallback) return;
     // 공유 보기 페이지는 로그인 없이 누구나 볼 수 있어야 함
     if (inShare) return;
+
+    if (!session && inJoin) {
+      // 초대 링크는 로그인 후 다시 열 수 있게 기억해 둔다 (구글 로그인은 페이지를 새로 로드함)
+      const trip = typeof params.trip === "string" ? params.trip : "";
+      const code = typeof params.code === "string" ? params.code : "";
+      if (trip && code) {
+        savePendingJoin(trip, code).then(() => router.replace("/login"));
+        return;
+      }
+    }
 
     if (!session && !inAuthGroup) {
       router.replace("/login");
@@ -42,11 +55,17 @@ export default function RootLayout() {
   }, [ready, session, segments]);
 
   useEffect(() => {
-    if (session) {
-      useTripStore.getState().syncFromCloud();
-    } else {
+    if (!session) {
       useTripStore.getState().clearLocal();
+      return;
     }
+    useTripStore.getState().syncFromCloud();
+    // 로그인 전에 열었던 초대 링크가 있으면 이어서 연다
+    takePendingJoin().then((pending) => {
+      if (pending) router.replace({ pathname: "/join", params: pending });
+    });
+    // 함께 편집 일정의 변경을 실시간으로 받는다
+    return useTripStore.getState().startRealtime();
   }, [session?.user.id]);
 
   if (!ready) {
@@ -64,6 +83,7 @@ export default function RootLayout() {
         <Stack.Screen name="login" />
         <Stack.Screen name="auth-callback" />
         <Stack.Screen name="share" />
+        <Stack.Screen name="join" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="trip/new" options={{ presentation: "card" }} />
         <Stack.Screen name="trip/[id]/index" />

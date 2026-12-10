@@ -5,19 +5,18 @@ import { TripCard } from "@/components/home/TripCard";
 import { Colors } from "@/constants/colors";
 import { useTripStore } from "@/stores/tripStore";
 
-function confirmDelete(title: string): Promise<boolean> {
+function confirmDelete(title: string, shared: boolean): Promise<boolean> {
+  const message = shared
+    ? `'${title}' 일정에서 나갈까요? 주인이 다시 승인해야 돌아올 수 있어요.`
+    : `'${title}' 일정을 삭제할까요? 되돌릴 수 없어요.`;
   if (Platform.OS === "web") {
-    return Promise.resolve(window.confirm(`'${title}' 일정을 삭제할까요? 되돌릴 수 없어요.`));
+    return Promise.resolve(window.confirm(message));
   }
   return new Promise((resolve) => {
-    Alert.alert(
-      "일정 삭제",
-      `'${title}' 일정을 삭제할까요? 되돌릴 수 없어요.`,
-      [
-        { text: "취소", style: "cancel", onPress: () => resolve(false) },
-        { text: "삭제", style: "destructive", onPress: () => resolve(true) },
-      ],
-    );
+    Alert.alert(shared ? "일정 나가기" : "일정 삭제", message, [
+      { text: "취소", style: "cancel", onPress: () => resolve(false) },
+      { text: shared ? "나가기" : "삭제", style: "destructive", onPress: () => resolve(true) },
+    ]);
   });
 }
 
@@ -25,9 +24,11 @@ export default function TripsScreen() {
   const insets = useSafeAreaInsets();
   const trips = useTripStore((state) => state.trips);
   const deleteTrip = useTripStore((state) => state.deleteTrip);
+  const userId = useTripStore((state) => state.userId);
+  const isShared = (ownerId?: string) => !!ownerId && !!userId && ownerId !== userId;
 
-  async function handleDelete(id: string, title: string) {
-    const ok = await confirmDelete(title);
+  async function handleDelete(id: string, title: string, shared: boolean) {
+    const ok = await confirmDelete(title, shared);
     if (ok) await deleteTrip(id);
   }
 
@@ -43,6 +44,7 @@ export default function TripsScreen() {
             <TripCard
               trip={item}
               showActions
+              shared={isShared(item.ownerId)}
               onPress={() =>
                 router.push({ pathname: "/trip/[id]/timeline", params: { id: item.id } })
               }
@@ -50,7 +52,7 @@ export default function TripsScreen() {
                 router.push({ pathname: "/trip/[id]/timeline", params: { id: item.id } })
               }
               onEdit={() => router.push({ pathname: "/trip/[id]", params: { id: item.id } })}
-              onDelete={() => handleDelete(item.id, item.title)}
+              onDelete={() => handleDelete(item.id, item.title, isShared(item.ownerId))}
             />
           )}
         />
