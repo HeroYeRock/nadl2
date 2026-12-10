@@ -1,0 +1,74 @@
+# 안드로이드 설치 파일(APK)을 GitHub Actions 에서 직접 빌드한다 (Expo 계정 불필요).
+# 결과는 GitHub Release 에 올라가며, 아래 고정 주소로 항상 최신 APK 를 받을 수 있다:
+#   https://github.com/HeroYeRock/nadl2/releases/latest/download/nadl2.apk
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      # 앱에 들어가는 공개 설정값 (웹 빌드의 Vercel 환경변수와 같은 값)
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
+      EXPO_PUBLIC_NAVER_MAP_CLIENT_ID: ${{ secrets.NAVER_MAP_CLIENT_ID }}
+      NODE_OPTIONS: --max-old-space-size=6144
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check required secrets
+        run: |
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "::error::SUPABASE_URL / SUPABASE_ANON_KEY 저장소 시크릿이 필요합니다."
+            exit 1
+          fi
+          [ -n "$EXPO_PUBLIC_GOOGLE_MAPS_KEY" ] || echo "::warning::GOOGLE_MAPS_KEY 시크릿이 없어 앱 안 지도 미리보기가 표시되지 않습니다."
+
+      # app.config.ts 기준으로 android 프로젝트를 새로 만든다 (커밋된 android/ 와 어긋나지 않게)
+      - name: Prebuild Android project
+        run: npx expo prebuild -p android --clean --no-install
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          ls -lh "$APK"
+          cp "$APK" nadl2.apk
+          TAG="android-${{ github.run_number }}"
+          gh release create "$TAG" nadl2.apk \
+            --target "${{ github.sha }}" \
+            --title "Nadl2 Android #${{ github.run_number }}" \
+            --notes "휴대폰에서 nadl2.apk 를 내려받아 설치하세요. (커밋 ${{ github.sha }})" \
+            --latest
