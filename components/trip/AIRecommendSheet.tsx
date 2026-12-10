@@ -1,9 +1,10 @@
 import BottomSheet, { BottomSheetBackdrop, BottomSheetView } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Colors } from "@/constants/colors";
 import { SLOT_MAP } from "@/constants/timeSlots";
+import { placeMapsUrl } from "@/services/maps";
 import type { AIRecommendation, Place } from "@/types/trip";
 
 interface Props {
@@ -65,24 +66,35 @@ export function AIRecommendSheet({ recommendation, isLoading, error, onAccept, o
         ) : (
           <>
             {recommendation?.reason ? <Text style={styles.reason}>{recommendation.reason}</Text> : null}
+            <Text style={styles.hint}>장소를 누르면 구글 지도에서 정보를 볼 수 있어요. 마음에 들면 '추가'를 누르세요.</Text>
             <View style={styles.list}>
               {recommendation?.candidates.map((place) => (
-                <Pressable key={place.placeId} onPress={() => onAccept(place)} style={styles.placeCard}>
-                  <View style={styles.placeIcon}>
-                    <Ionicons name="location-outline" size={20} color={Colors.primary} />
-                  </View>
-                  <View style={styles.placeBody}>
-                    <Text style={styles.placeName} numberOfLines={1}>
-                      {place.name}
-                    </Text>
-                    <Text style={styles.placeMeta} numberOfLines={1}>
-                      {place.rating ? `★ ${place.rating} · ` : ""}
-                      {place.distanceMeters ? `${place.distanceMeters}m · ` : ""}
-                      {place.address}
-                    </Text>
-                  </View>
-                  <Ionicons name="add-circle" size={22} color={Colors.primary} />
-                </Pressable>
+                <View key={place.placeId} style={styles.placeCard}>
+                  <Pressable
+                    onPress={() => Linking.openURL(placeMapsUrl(place)).catch(() => {})}
+                    style={styles.placeInfo}
+                    accessibilityLabel={`${place.name} 구글 지도에서 보기`}
+                  >
+                    <View style={styles.placeIcon}>
+                      <Ionicons name="map-outline" size={20} color={Colors.primary} />
+                    </View>
+                    <View style={styles.placeBody}>
+                      <Text style={styles.placeName} numberOfLines={1}>
+                        {place.name}
+                      </Text>
+                      <Text style={styles.placeMeta} numberOfLines={1}>
+                        {place.rating ? `★ ${place.rating} · ` : ""}
+                        {place.distanceMeters ? `${place.distanceMeters}m · ` : ""}
+                        {place.address}
+                      </Text>
+                      <Text style={styles.mapLink}>구글 지도에서 보기 ›</Text>
+                    </View>
+                  </Pressable>
+                  <Pressable onPress={() => onAccept(place)} style={styles.addButton} accessibilityLabel={`${place.name} 일정에 추가`}>
+                    <Ionicons name="add" size={16} color="white" />
+                    <Text style={styles.addText}>추가</Text>
+                  </Pressable>
+                </View>
               ))}
             </View>
           </>
@@ -151,6 +163,37 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+  },
+  placeInfo: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  hint: {
+    fontSize: 12,
+    color: Colors.textThird,
+    marginBottom: 10,
+  },
+  mapLink: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: Colors.info,
+    marginTop: 4,
+  },
+  addButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: Colors.primary,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  addText: {
+    color: "white",
+    fontSize: 13,
+    fontWeight: "900",
   },
   placeIcon: {
     width: 36,
