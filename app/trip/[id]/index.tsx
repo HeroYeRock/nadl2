@@ -57,6 +57,8 @@ export default function TripDetailScreen() {
   const [addOpen, setAddOpen] = useState(false);
   const [addSlot, setAddSlot] = useState<SlotId | undefined>(undefined);
   const [editSlot, setEditSlot] = useState<SlotItem | undefined>(undefined);
+  // 패널을 띄울 위치: null 이면 상단, 아니면 그 칸 바로 아래
+  const [panelAnchor, setPanelAnchor] = useState<string | null>(null);
   const restoreDefaultSlots = useTripStore((s) => s.restoreDefaultSlots);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [collabOpen, setCollabOpen] = useState(false);
@@ -171,6 +173,7 @@ export default function TripDetailScreen() {
     const isDefault = !!slot && !slot.startsWith("custom");
     setAddSlot(isDefault ? (slot as SlotId) : undefined);
     setEditSlot(undefined);
+    setPanelAnchor(slot ?? null);
     setAddOpen(true);
   }
 
@@ -178,6 +181,7 @@ export default function TripDetailScreen() {
   function openEditPanel(slot: SlotItem) {
     setEditSlot(slot);
     setAddSlot(undefined);
+    setPanelAnchor(slot.slot);
     setAddOpen(true);
   }
 
@@ -359,7 +363,7 @@ export default function TripDetailScreen() {
           </Pressable>
         </View>
 
-        {addOpen ? (
+        {addOpen && panelAnchor === null ? (
           <AddPlaceInline
             key={editSlot ? `edit-${editSlot.slot}` : addSlot ?? "top"}
             tripId={trip.id}
@@ -386,9 +390,10 @@ export default function TripDetailScreen() {
                 ? `${trip.transport === "ferry" ? "항구" : "공항"} 도착 / 호텔 이동`
                 : `${trip.transport === "ferry" ? "항구로 이동 / 승선 수속" : "공항으로 이동 / 체크인"}`
               : undefined;
+            const panelHere = addOpen && panelAnchor === slot.slot;
             return (
+              <View key={slot.slot}>
               <TimelineItem
-                key={slot.slot}
                 slot={slot}
                 isLast={index === dayPlan.slots.length - 1}
                 pinColor={PIN_COLORS[index % PIN_COLORS.length]}
@@ -400,6 +405,19 @@ export default function TripDetailScreen() {
                 blocked={!inWindow}
                 blockedReason={reason}
               />
+              {panelHere ? (
+                <AddPlaceInline
+                  key={editSlot ? `edit-${editSlot.slot}` : `add-${slot.slot}`}
+                  tripId={trip.id}
+                  day={activeDay}
+                  destination={trip.destination}
+                  initialSlot={addSlot}
+                  editSlot={editSlot}
+                  onClose={() => setAddOpen(false)}
+                  style={styles.inlinePanel}
+                />
+              ) : null}
+              </View>
             );
           })}
           {dayPlan.hiddenSlots?.length ? (
@@ -476,6 +494,14 @@ export default function TripDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  inlinePanel: {
+    marginHorizontal: 0,
+    marginLeft: 58,
+    marginTop: 4,
+    marginBottom: 12,
+    borderColor: Colors.primary,
+    borderWidth: 1.5,
+  },
   restoreBtn: {
     flexDirection: "row",
     alignItems: "center",

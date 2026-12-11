@@ -5,6 +5,8 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  type StyleProp,
+  type ViewStyle,
   Text,
   TextInput,
   View,
@@ -28,6 +30,8 @@ interface Props {
   /** 이미 장소가 든 칸을 고칠 때: 그 칸(같은 id)을 새 장소/시각/라벨로 바꾼다 */
   editSlot?: SlotItem;
   onClose: () => void;
+  /** 카드 위치/여백 덮어쓰기 (타임라인 칸 아래에 붙일 때) */
+  style?: StyleProp<ViewStyle>;
 }
 
 function normalizeTimeInput(raw: string): string {
@@ -52,6 +56,7 @@ export function AddPlaceInline({
   initialSlot,
   editSlot,
   onClose,
+  style,
 }: Props) {
   const addPlace = useTripStore((state) => state.addPlace);
   const updateSlot = useTripStore((state) => state.updateSlot);
@@ -196,7 +201,7 @@ export function AddPlaceInline({
   }
 
   return (
-    <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={styles.card}>
+    <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={[styles.card, style]}>
       <View style={styles.headerRow}>
         <Text style={styles.title} numberOfLines={1}>
           {editSlot ? `변경: ${editSlot.place?.name ?? "장소"}` : "장소 추가"}
@@ -206,7 +211,8 @@ export function AddPlaceInline({
         </Pressable>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.slotList}>
+      {/* 가로 스크롤 대신 줄바꿈: 마우스·작은 화면에서도 모든 아이콘이 보이게 */}
+      <View style={styles.slotList}>
         {PLACE_CATEGORIES.map((item) => {
           const active = catKey === item.key;
           return (
@@ -220,7 +226,7 @@ export function AddPlaceInline({
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
       <View style={styles.fieldRow}>
         <View style={styles.timeBox}>
@@ -407,11 +413,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 4,
   },
-  slotList: { gap: 8, paddingBottom: 2 },
+  slotList: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   slotChip: {
-    height: 36,
+    height: 34,
     borderRadius: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     backgroundColor: Colors.bg,
     borderWidth: 1,
     borderColor: Colors.border,
