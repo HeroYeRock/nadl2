@@ -102,7 +102,10 @@ export function TimelineItem({
   const base = getSlotInfo(slot.slot);
   const cat = categoryByKey(slot.category) ?? categoryByLabel(slot.customLabel);
   const info = cat ? { ...base, icon: cat.icon, color: cat.color, bgColor: cat.bgColor } : base;
-  const badgeLabel = slot.customLabel || cat?.label || info.label;
+  // 배지: 아이콘 + 종류 이름(점심/쇼핑/…). 직접 적은 라벨은 옆에 회색 글씨로 따로.
+  const custom = slot.customLabel?.trim();
+  const kindLabel = cat?.label ?? (isCustom ? custom || info.label : info.label);
+  const subLabel = custom && custom !== kindLabel ? custom : undefined;
 
   if (blocked && !slot.place) {
     return (
@@ -144,8 +147,14 @@ export function TimelineItem({
           <View style={styles.badgeRow}>
             <View style={[styles.badge, { backgroundColor: info.bgColor }]}>
               <Ionicons name={info.icon as any} size={12} color={info.color} />
-              <Text style={[styles.badgeText, { color: info.color }]}>{badgeLabel}</Text>
+              <Text style={[styles.badgeText, { color: info.color }]}>{kindLabel}</Text>
             </View>
+            {subLabel ? (
+              <Text style={styles.subLabel} numberOfLines={1}>
+                {subLabel}
+              </Text>
+            ) : null}
+            <View style={{ flex: 1 }} />
             <View style={styles.actionRow}>
               {slot.place && onEdit ? (
                 <Pressable onPress={onEdit} hitSlop={8} style={styles.deleteBtn}>
@@ -200,6 +209,7 @@ export function TimelineItem({
 }
 
 const styles = StyleSheet.create({
+  subLabel: { flexShrink: 1, marginLeft: 6, fontSize: 12, fontWeight: "700", color: Colors.textThird },
   actionRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   editText: { fontSize: 12, fontWeight: "800", color: Colors.textSecond },
   row: {
