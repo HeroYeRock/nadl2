@@ -1,7 +1,7 @@
 import BottomSheet, { BottomSheetBackdrop, BottomSheetView } from "@gorhom/bottom-sheet";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Colors } from "@/constants/colors";
 import { SLOT_MAP } from "@/constants/timeSlots";
 import { placeMapsUrl } from "@/services/maps";
@@ -13,6 +13,26 @@ interface Props {
   error?: string | null;
   onAccept: (place: Place) => void;
   onClose: () => void;
+}
+
+/**
+ * 지도 페이지 열기. 웹은 진짜 <a target="_blank"> 링크로 렌더해 팝업 차단을 피한다
+ * (바텀시트 안에서는 제스처 처리 때문에 window.open 이 사용자 클릭으로 인정되지 않을 수 있음).
+ */
+function MapLink({ url, label, children }: { url: string; label: string; children: React.ReactNode }) {
+  if (Platform.OS === "web") {
+    const linkProps = { href: url, hrefAttrs: { target: "_blank", rel: "noopener noreferrer" } } as any;
+    return (
+      <View {...linkProps} accessibilityLabel={label} style={styles.placeInfo}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <Pressable onPress={() => Linking.openURL(url).catch(() => {})} style={styles.placeInfo} accessibilityLabel={label}>
+      {children}
+    </Pressable>
+  );
 }
 
 export function AIRecommendSheet({ recommendation, isLoading, error, onAccept, onClose }: Props) {
@@ -70,11 +90,7 @@ export function AIRecommendSheet({ recommendation, isLoading, error, onAccept, o
             <View style={styles.list}>
               {recommendation?.candidates.map((place) => (
                 <View key={place.placeId} style={styles.placeCard}>
-                  <Pressable
-                    onPress={() => Linking.openURL(placeMapsUrl(place)).catch(() => {})}
-                    style={styles.placeInfo}
-                    accessibilityLabel={`${place.name} 구글 지도에서 보기`}
-                  >
+                  <MapLink url={placeMapsUrl(place)} label={`${place.name} 구글 지도에서 보기`}>
                     <View style={styles.placeIcon}>
                       <Ionicons name="map-outline" size={20} color={Colors.primary} />
                     </View>
@@ -89,7 +105,7 @@ export function AIRecommendSheet({ recommendation, isLoading, error, onAccept, o
                       </Text>
                       <Text style={styles.mapLink}>구글 지도에서 보기 ›</Text>
                     </View>
-                  </Pressable>
+                  </MapLink>
                   <Pressable onPress={() => onAccept(place)} style={styles.addButton} accessibilityLabel={`${place.name} 일정에 추가`}>
                     <Ionicons name="add" size={16} color="white" />
                     <Text style={styles.addText}>추가</Text>
