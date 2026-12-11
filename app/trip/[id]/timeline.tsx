@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -127,22 +128,20 @@ export default function TimelineScreen() {
     Linking.openURL(url).catch(() => {});
   }
 
+  // 넓은 화면(PC·태블릿)은 오른쪽 미리보기 지도도 함께 갱신하고,
+  // 모든 화면에서 지도 페이지를 연다 (PC 웹은 새 탭, 모바일은 지도 앱).
   function handleViewOnMap(slot: SlotItem) {
     if (isWide) {
       setDirectionsTarget(null);
       setFocusedPlace(slot);
-    } else {
-      openExternalMaps(placeMapsUrl(slot.place!, trip.region));
     }
+    openExternalMaps(placeMapsUrl(slot.place!, trip.region));
   }
 
   function handleDirections(slot: SlotItem) {
-    if (isWide) {
-      setDirectionsTarget(slot);
-    } else {
-      const mode = resolveMode(slot.place!);
-      openExternalMaps(directionsUrl(slot.place!, mode, origin, trip.region));
-    }
+    if (isWide) setDirectionsTarget(slot);
+    const mode = resolveMode(slot.place!);
+    openExternalMaps(directionsUrl(slot.place!, mode, origin, trip.region));
   }
 
   function geoBadgeLabel(): string {
@@ -339,7 +338,7 @@ export default function TimelineScreen() {
                     >
                       <Ionicons name="map-outline" size={14} color={Colors.primary} />
                       <Text style={styles.btnSecondaryText} numberOfLines={1}>
-                        {compact ? "지도" : isWide ? "지도 강조" : "지도에서 보기"}
+                        {compact ? "지도" : "지도에서 보기"}
                       </Text>
                     </Pressable>
 
@@ -445,7 +444,9 @@ export default function TimelineScreen() {
                 style={styles.mapOverlayExternal}
               >
                 <Ionicons name="open-outline" size={14} color="white" />
-                <Text style={styles.mapOverlayExternalText}>Maps 앱에서 열기</Text>
+                <Text style={styles.mapOverlayExternalText}>
+                  {Platform.OS === "web" ? "새 탭에서 지도 열기" : "지도 앱에서 열기"}
+                </Text>
               </Pressable>
             ) : null}
           </View>
