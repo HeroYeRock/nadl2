@@ -40,6 +40,8 @@ export interface SlotItem {
   isAIFilled?: boolean;
   /** 사용자가 임의로 추가한 슬롯의 표시 라벨 (선택) */
   customLabel?: string;
+  /** 종류 아이콘 (맛집/카페/쇼핑/… — constants/timeSlots PLACE_CATEGORIES 의 key) */
+  category?: string;
   note?: string;
   durationMin?: number;
 }
