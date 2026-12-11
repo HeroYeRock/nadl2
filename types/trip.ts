@@ -69,6 +69,8 @@ export interface DayPlan {
   slots: SlotItem[];
   /** 그날의 날씨. 지난 날짜는 실측 기록으로 한 번 저장하면 계속 보존된다. */
   weather?: DayWeather;
+  /** 사용자가 지운 기본 시간대 id (자동 보강 때 다시 채우지 않음) */
+  hiddenSlots?: string[];
 }
 
 export interface Trip {
