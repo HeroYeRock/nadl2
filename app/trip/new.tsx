@@ -61,7 +61,8 @@ export default function NewTripScreen() {
   );
   const canGoNext =
     (step !== 1 || destination.trim().length > 0) &&
-    (step !== 2 || (!!startDate && !!endDate));
+    (step !== 2 || (!!startDate && !!endDate)) &&
+    (step !== 3 || !useFlight || (isValidTime(arrivalTime) && isValidTime(departureTime)));
 
   useEffect(() => {
     progress.value = withTiming((step + 1) / STEPS.length, { duration: 220 });
@@ -428,6 +429,10 @@ function TimeInput({
       />
     </View>
   );
+}
+
+function isValidTime(value: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
 function normalizeTimeInput(raw: string): string {

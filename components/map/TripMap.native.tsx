@@ -37,7 +37,7 @@ export function TripMap({ places, pinColors }: Props) {
     <View style={styles.mapCard}>
       <MapView style={styles.map} initialRegion={mapRegion} region={mapRegion}>
         {places.map((place, index) => (
-          <Marker key={place.placeId} coordinate={{ latitude: place.lat, longitude: place.lng }}>
+          <Marker key={`${index}-${place.placeId || place.name}`} coordinate={{ latitude: place.lat, longitude: place.lng }}>
             <ApplePin
               index={index + 1}
               color={pinColors[index % pinColors.length]}
