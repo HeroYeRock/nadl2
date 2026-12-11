@@ -69,7 +69,17 @@ function readPersistedTrips(value: string | null): Trip[] {
  * 구 버전 trip에 신규 기본 슬롯(tea 등)이 누락된 경우 자동 보강.
  * 사용자 데이터는 잃지 않고, 누락된 슬롯만 빈 채로 추가.
  */
+/**
+ * 불러오기·저장 때마다 쓰는 정리 함수. 예전에는 빠진 기본 시간대를 빈 칸으로
+ * 다시 채웠는데, 수정할 때마다 지운 칸이 빈 일정으로 되살아나는 원인이 되어
+ * 이제는 아무것도 추가하지 않는다. (기본 시간대 복구는 restoreDefaultSlots 에서만)
+ */
 function migrateTrip(trip: Trip): Trip {
+  return trip;
+}
+
+/** 빠진 기본 시간대를 빈 칸으로 채운다 ("지운 기본 시간대 다시 보기" 전용) */
+function fillDefaultSlots(trip: Trip): Trip {
   const defaultIds = new Set(TIME_SLOTS.map((s) => s.id));
   let mutated = false;
   const days = trip.days.map((dayPlan) => {
@@ -460,7 +470,7 @@ export const useTripStore = create<TripStore>()((set, get) => {
         }),
         updatedAt: new Date().toISOString(),
       };
-      return migrateTrip(cleared); // 빠진 기본 시간대를 다시 채운다
+      return fillDefaultSlots(cleared); // 빠진 기본 시간대를 다시 채운다
     });
     set({ trips: next });
     await persistLocal(next);
