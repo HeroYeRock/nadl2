@@ -1,11 +1,12 @@
 import "react-native-gesture-handler";
 import { Stack, useGlobalSearchParams, useRouter, useSegments } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StatusBar, View } from "react-native";
+import { ActivityIndicator, AppState, StatusBar, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Colors } from "@/constants/colors";
 import { getCurrentSession, onAuthChange } from "@/services/auth";
 import { savePendingJoin, takePendingJoin } from "@/services/collab";
+import { checkForAppUpdate } from "@/services/appUpdate";
 import { useTripStore } from "@/stores/tripStore";
 import type { Session } from "@supabase/supabase-js";
 
@@ -15,6 +16,15 @@ export default function RootLayout() {
   const segments = useSegments();
   const router = useRouter();
   const params = useGlobalSearchParams<{ trip?: string; code?: string }>();
+
+  // 안드로이드 앱: 새 버전이 올라오면 팝업 (실행 시 + 앱으로 돌아올 때)
+  useEffect(() => {
+    checkForAppUpdate(true);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") checkForAppUpdate();
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     getCurrentSession().then((s) => {
