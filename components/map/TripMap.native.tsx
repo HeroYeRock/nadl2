@@ -4,6 +4,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { ApplePin } from "@/components/map/ApplePin";
 import { Colors } from "@/constants/colors";
 import type { Place } from "@/types/trip";
+import { TripMap as TripPlaceList } from "@/components/map/TripMap.web";
+
+// 안드로이드 구글 지도는 API 키 없이 띄우면 앱이 바로 종료된다 → 키가 없으면 장소 목록으로 대신
+const HAS_MAPS_KEY = !!process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY;
 
 interface Props {
   places: Place[];
@@ -31,6 +35,11 @@ function toMapRegion(places: Place[]) {
 }
 
 export function TripMap({ places, pinColors }: Props) {
+  if (!HAS_MAPS_KEY) return <TripPlaceList places={places} pinColors={pinColors} />;
+  return <NativeTripMap places={places} pinColors={pinColors} />;
+}
+
+function NativeTripMap({ places, pinColors }: Props) {
   const mapRegion = toMapRegion(places);
 
   return (
