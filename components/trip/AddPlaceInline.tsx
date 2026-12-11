@@ -14,17 +14,19 @@ import { Colors } from "@/constants/colors";
 import { SLOT_MAP, TIME_SLOTS } from "@/constants/timeSlots";
 import { getPlaceDetail, searchPlaces, type PlaceSuggestion } from "@/services/api";
 import { useTripStore } from "@/stores/tripStore";
-import type { Place, SlotId } from "@/types/trip";
+import type { Place, SlotId, SlotItem } from "@/types/trip";
 import { PlaceInsights } from "@/components/trip/PlaceInsights";
 
 interface Props {
   tripId: string;
   day: number;
   destination: string;
-  /** 처음 열릴 때 모드 (기본: 시간대 선택) */
+  /** (호환용) 예전 모드 값 — 지금은 한 화면에서 시간대 아이콘 + 직접 시각을 함께 씀 */
   initialMode?: "slot" | "custom";
-  /** 시간대 선택 모드에서 미리 선택할 기본 슬롯 */
+  /** 미리 선택할 기본 시간대 */
   initialSlot?: SlotId;
+  /** 이미 장소가 든 칸을 고칠 때: 그 칸(같은 id)을 새 장소/시각/라벨로 바꾼다 */
+  editSlot?: SlotItem;
   onClose: () => void;
 }
 
@@ -39,26 +41,39 @@ function isValidTime(value: string): boolean {
 }
 
 /**
- * 페이지 이동 없이 그 자리에서 장소를 추가하는 인라인 패널.
- * - 시간대 선택: 기본 슬롯(아침/점심/…)을 골라 장소를 채움
- * - 직접 시각 입력: 임의 시각 + 라벨로 커스텀 일정을 추가
+ * 페이지 이동 없이 그 자리에서 장소를 추가/변경하는 인라인 패널.
+ * - 시간대 아이콘(아침/점심/…)을 누르면 그 시간대 시각이 채워짐
+ * - 시각을 그대로 두면 그 기본 시간대 칸에, 바꾸면 새 칸(직접 입력)으로 추가
  */
 export function AddPlaceInline({
   tripId,
   day,
   destination,
-  initialMode = "slot",
   initialSlot,
+  editSlot,
   onClose,
 }: Props) {
   const addPlace = useTripStore((state) => state.addPlace);
+  const updateSlot = useTripStore((state) => state.updateSlot);
   const trip = useTripStore((state) => state.trips.find((t) => t.id === tripId));
   const customIdRef = useRef(`custom-${Date.now()}`);
+  const dayPlan = trip?.days.find((p) => p.day === day);
 
-  const [mode, setMode] = useState<"slot" | "custom">(initialMode);
-  const [selectedSlot, setSelectedSlot] = useState<SlotId>(initialSlot ?? "lunch");
-  const [time, setTime] = useState("16:30");
-  const [label, setLabel] = useState("");
+  const slotTime = (id: SlotId) =>
+    dayPlan?.slots.find((s) => s.slot === id)?.time ?? SLOT_MAP[id]?.defaultTime ?? "12:00";
+
+  const editIsDefault = !!editSlot && !!SLOT_MAP[editSlot.slot as SlotId];
+  const startSlot: SlotId | null = editSlot
+    ? editIsDefault
+      ? (editSlot.slot as SlotId)
+      : null
+    : initialSlot ?? null;
+
+  const [selectedSlot, setSelectedSlot] = useState<SlotId | null>(startSlot);
+  const [time, setTime] = useState(
+    editSlot ? editSlot.time : startSlot ? slotTime(startSlot) : "",
+  );
+  const [label, setLabel] = useState(editSlot?.customLabel ?? "");
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -66,14 +81,19 @@ export function AddPlaceInline({
   const [preview, setPreview] = useState<Place | null>(null);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
 
-  const dayPlan = trip?.days.find((p) => p.day === day);
-  const currentSlot = dayPlan?.slots.find((s) => s.slot === selectedSlot);
+  function pickSlot(id: SlotId) {
+    if (selectedSlot === id) {
+      setSelectedSlot(null);
+      return;
+    }
+    setSelectedSlot(id);
+    setTime(slotTime(id));
+  }
 
   const searchHint = useMemo(() => {
-    if (mode === "custom") return `${destination || "장소"} 검색`;
-    const info = SLOT_MAP[selectedSlot];
+    const info = selectedSlot ? SLOT_MAP[selectedSlot] : undefined;
     return `${destination || ""} ${info?.description ?? ""}`.trim() || "장소 검색";
-  }, [mode, selectedSlot, destination]);
+  }, [selectedSlot, destination]);
 
   useEffect(() => {
     const text = query.trim();
@@ -90,8 +110,9 @@ export function AddPlaceInline({
     return () => clearTimeout(timer);
   }, [query]);
 
-  const customTimeOk = isValidTime(time);
-  const canPick = mode === "slot" || customTimeOk;
+  const timeOk = isValidTime(time);
+  const canPick = timeOk;
+  const trimmedLabel = label.trim() || undefined;
 
   async function openPreview(s: PlaceSuggestion) {
     if (!canPick) return;
@@ -102,22 +123,39 @@ export function AddPlaceInline({
     if (detail) setPreview(detail);
   }
 
-  async function confirmAdd() {
-    if (!preview) return;
-    if (mode === "custom" && !customTimeOk) return;
+  // 변경 모드: 장소는 그대로 두고 시각·라벨만 저장
+  const detailsChanged =
+    !!editSlot && (time !== editSlot.time || trimmedLabel !== (editSlot.customLabel || undefined));
+  async function saveDetails() {
+    if (!editSlot || !timeOk) return;
     setIsSaving(true);
-    if (mode === "custom") {
+    await updateSlot(tripId, day, { ...editSlot, time, customLabel: trimmedLabel });
+    setIsSaving(false);
+    onClose();
+  }
+
+  async function confirmAdd() {
+    if (!preview || !timeOk) return;
+    setIsSaving(true);
+    if (editSlot) {
+      // 같은 칸(id)을 새 장소로 교체 (메모·소요시간 등은 유지)
+      await updateSlot(tripId, day, {
+        ...editSlot,
+        time,
+        customLabel: trimmedLabel,
+        place: preview,
+        isAIFilled: false,
+      });
+    } else if (selectedSlot && time === slotTime(selectedSlot) && !trimmedLabel) {
+      // 기본 시간대 칸에 그대로 넣기
+      await addPlace(tripId, day, { slot: selectedSlot, time, place: preview });
+    } else {
+      // 시각을 바꿨거나 라벨을 적었으면 새 칸으로
       await addPlace(tripId, day, {
         slot: customIdRef.current,
         time,
         place: preview,
-        customLabel: label.trim() || undefined,
-      });
-    } else {
-      await addPlace(tripId, day, {
-        slot: selectedSlot,
-        time: currentSlot?.time ?? SLOT_MAP[selectedSlot]?.defaultTime ?? "12:00",
-        place: preview,
+        customLabel: trimmedLabel ?? (selectedSlot ? SLOT_MAP[selectedSlot]?.label : undefined),
       });
     }
     setIsSaving(false);
@@ -127,74 +165,68 @@ export function AddPlaceInline({
   return (
     <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)} style={styles.card}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>장소 추가</Text>
+        <Text style={styles.title} numberOfLines={1}>
+          {editSlot ? `변경: ${editSlot.place?.name ?? "장소"}` : "장소 추가"}
+        </Text>
         <Pressable onPress={onClose} hitSlop={8} style={styles.closeBtn}>
           <Ionicons name="close" size={18} color={Colors.textSecond} />
         </Pressable>
       </View>
 
-      <View style={styles.modeRow}>
-        <Pressable
-          onPress={() => setMode("slot")}
-          style={[styles.modeChip, mode === "slot" && styles.modeChipActive]}
-        >
-          <Text style={[styles.modeChipText, mode === "slot" && styles.modeChipTextActive]}>
-            시간대 선택
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setMode("custom")}
-          style={[styles.modeChip, mode === "custom" && styles.modeChipActive]}
-        >
-          <Text style={[styles.modeChipText, mode === "custom" && styles.modeChipTextActive]}>
-            직접 시각 입력
-          </Text>
-        </Pressable>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.slotList}>
+        {TIME_SLOTS.map((item) => {
+          const active = selectedSlot === item.id;
+          return (
+            <Pressable
+              key={item.id}
+              onPress={() => pickSlot(item.id as SlotId)}
+              style={[styles.slotChip, active && styles.slotChipActive]}
+            >
+              <Ionicons name={item.icon as any} size={14} color={active ? "white" : item.color} />
+              <Text style={[styles.slotText, active && styles.slotTextActive]}>{item.label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.fieldRow}>
+        <View style={styles.timeBox}>
+          <Ionicons name="time-outline" size={16} color={Colors.textThird} />
+          <TextInput
+            value={time}
+            onChangeText={(t) => setTime(normalizeTimeInput(t))}
+            placeholder="HH:MM"
+            placeholderTextColor={Colors.textThird}
+            keyboardType="numbers-and-punctuation"
+            maxLength={5}
+            style={styles.timeInput}
+          />
+        </View>
+        <View style={styles.labelBox}>
+          <Ionicons name="bookmark-outline" size={16} color={Colors.textThird} />
+          <TextInput
+            value={label}
+            onChangeText={setLabel}
+            placeholder={
+              selectedSlot ? `라벨 (선택, 기본: ${SLOT_MAP[selectedSlot]?.label})` : "라벨 (선택, 예: 호텔 체크인)"
+            }
+            placeholderTextColor={Colors.textThird}
+            maxLength={20}
+            style={styles.labelInput}
+          />
+        </View>
       </View>
 
-      {mode === "slot" ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.slotList}>
-          {TIME_SLOTS.map((item) => {
-            const active = selectedSlot === item.id;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => setSelectedSlot(item.id as SlotId)}
-                style={[styles.slotChip, active && styles.slotChipActive]}
-              >
-                <Ionicons name={item.icon as any} size={14} color={active ? "white" : item.color} />
-                <Text style={[styles.slotText, active && styles.slotTextActive]}>{item.label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      ) : (
-        <View style={styles.fieldRow}>
-          <View style={styles.timeBox}>
-            <Ionicons name="time-outline" size={16} color={Colors.textThird} />
-            <TextInput
-              value={time}
-              onChangeText={(t) => setTime(normalizeTimeInput(t))}
-              placeholder="HH:MM"
-              placeholderTextColor={Colors.textThird}
-              keyboardType="numbers-and-punctuation"
-              maxLength={5}
-              style={styles.timeInput}
-            />
-          </View>
-          <View style={styles.labelBox}>
-            <Ionicons name="bookmark-outline" size={16} color={Colors.textThird} />
-            <TextInput
-              value={label}
-              onChangeText={setLabel}
-              placeholder="라벨 (선택, 예: 호텔 체크인)"
-              placeholderTextColor={Colors.textThird}
-              maxLength={20}
-              style={styles.labelInput}
-            />
-          </View>
-        </View>
-      )}
+      {editSlot && detailsChanged && !preview ? (
+        <Pressable
+          onPress={saveDetails}
+          disabled={!timeOk || isSaving}
+          style={[styles.saveDetailsBtn, (!timeOk || isSaving) && { opacity: 0.5 }]}
+        >
+          <Ionicons name="checkmark" size={16} color="white" />
+          <Text style={styles.previewConfirmText}>장소는 그대로, 시각·라벨만 저장</Text>
+        </Pressable>
+      ) : null}
 
       <View style={styles.searchBox}>
         <Ionicons name="search" size={16} color={Colors.textThird} />
@@ -208,8 +240,12 @@ export function AddPlaceInline({
         {isSearching || isSaving ? <ActivityIndicator size="small" color={Colors.primary} /> : null}
       </View>
 
-      {mode === "custom" && !customTimeOk && time.length > 0 ? (
-        <Text style={styles.errorText}>시각 형식이 올바르지 않아요 (예: 16:30)</Text>
+      {!timeOk ? (
+        <Text style={styles.errorText}>
+          {time.length > 0
+            ? "시각 형식이 올바르지 않아요 (예: 16:30)"
+            : "위 시간대 아이콘을 누르거나 시각을 입력해 주세요"}
+        </Text>
       ) : null}
 
       {preview || isLoadingPreview ? (
@@ -245,8 +281,10 @@ export function AddPlaceInline({
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
                     <>
-                      <Ionicons name="add" size={16} color="white" />
-                      <Text style={styles.previewConfirmText}>일정에 추가</Text>
+                      <Ionicons name={editSlot ? "swap-horizontal" : "add"} size={16} color="white" />
+                      <Text style={styles.previewConfirmText}>
+                        {editSlot ? "이 장소로 변경" : "일정에 추가"}
+                      </Text>
                     </>
                   )}
                 </Pressable>
@@ -314,7 +352,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  title: { fontSize: 14, fontWeight: "900", color: Colors.textPrimary },
+  title: { flex: 1, fontSize: 14, fontWeight: "900", color: Colors.textPrimary },
   closeBtn: {
     width: 28,
     height: 28,
@@ -323,20 +361,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  modeRow: { flexDirection: "row", gap: 8 },
-  modeChip: {
-    flex: 1,
+  saveDetailsBtn: {
     height: 38,
     borderRadius: 8,
-    backgroundColor: Colors.bg,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    backgroundColor: Colors.dark,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 4,
   },
-  modeChipActive: { backgroundColor: Colors.dark, borderColor: Colors.dark },
-  modeChipText: { fontSize: 13, fontWeight: "900", color: Colors.textSecond },
-  modeChipTextActive: { color: "white" },
   slotList: { gap: 8, paddingBottom: 2 },
   slotChip: {
     height: 36,

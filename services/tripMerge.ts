@@ -34,6 +34,7 @@ function mergeDay(base: DayPlan | undefined, local: DayPlan | undefined, remote:
     ...skeleton,
     slots,
     weather: pick(base?.weather, local?.weather, remote?.weather),
+    hiddenSlots: pick(base?.hiddenSlots, local?.hiddenSlots, remote?.hiddenSlots),
   };
 }
 

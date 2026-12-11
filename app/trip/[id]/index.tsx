@@ -22,7 +22,8 @@ import { naverPlaceUrl, usesNaverMap } from "@/services/maps";
 import { buildScheduleText, createShareUrl } from "@/services/share";
 import { droppedDaysWithPlaces, isSlotInFlightWindow, resizeTripDays } from "@/services/tripHelpers";
 import { describeWeather, isForecastAvailable, weatherDetailLine, weatherSourceLabel } from "@/services/weather";
-import type { Place, SlotId } from "@/types/trip";
+import type { Place, SlotId, SlotItem } from "@/types/trip";
+import { useTripStore } from "@/stores/tripStore";
 
 const PIN_COLORS = ["#FF3B30", "#0A84FF", "#30D158", "#FF9500", "#5E5CE6", "#AF52DE"];
 
@@ -55,6 +56,8 @@ export default function TripDetailScreen() {
   const [activeDay, setActiveDay] = useState(1);
   const [addOpen, setAddOpen] = useState(false);
   const [addSlot, setAddSlot] = useState<SlotId | undefined>(undefined);
+  const [editSlot, setEditSlot] = useState<SlotItem | undefined>(undefined);
+  const restoreDefaultSlots = useTripStore((s) => s.restoreDefaultSlots);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [collabOpen, setCollabOpen] = useState(false);
   const [flightOpen, setFlightOpen] = useState(false);
@@ -167,6 +170,14 @@ export default function TripDetailScreen() {
   function openAddPanel(slot?: string) {
     const isDefault = !!slot && !slot.startsWith("custom");
     setAddSlot(isDefault ? (slot as SlotId) : undefined);
+    setEditSlot(undefined);
+    setAddOpen(true);
+  }
+
+  // 이미 장소가 든 칸 변경
+  function openEditPanel(slot: SlotItem) {
+    setEditSlot(slot);
+    setAddSlot(undefined);
     setAddOpen(true);
   }
 
@@ -350,12 +361,12 @@ export default function TripDetailScreen() {
 
         {addOpen ? (
           <AddPlaceInline
-            key={addSlot ?? "top"}
+            key={editSlot ? `edit-${editSlot.slot}` : addSlot ?? "top"}
             tripId={trip.id}
             day={activeDay}
             destination={trip.destination}
-            initialMode="slot"
             initialSlot={addSlot}
+            editSlot={editSlot}
             onClose={() => setAddOpen(false)}
           />
         ) : null}
@@ -385,11 +396,23 @@ export default function TripDetailScreen() {
                 onRemove={() => removePlace(trip.id, activeDay, slot.slot)}
                 onChangeTime={(time) => setSlotTime(trip.id, activeDay, slot.slot, time)}
                 onDelete={() => deleteSlot(trip.id, activeDay, slot.slot)}
+                onEdit={() => openEditPanel(slot)}
                 blocked={!inWindow}
                 blockedReason={reason}
               />
             );
           })}
+          {dayPlan.hiddenSlots?.length ? (
+            <Pressable
+              onPress={() => restoreDefaultSlots(trip.id, activeDay)}
+              style={styles.restoreBtn}
+            >
+              <Ionicons name="refresh" size={14} color={Colors.textSecond} />
+              <Text style={styles.restoreText}>
+                지운 기본 시간대 {dayPlan.hiddenSlots.length}개 다시 보기
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </ScrollView>
 
@@ -453,6 +476,19 @@ export default function TripDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  restoreBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 8,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: Colors.border,
+  },
+  restoreText: { fontSize: 12, fontWeight: "800", color: Colors.textSecond },
   screen: {
     flex: 1,
     backgroundColor: Colors.bg,

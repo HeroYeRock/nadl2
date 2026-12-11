@@ -27,6 +27,8 @@ interface TripStore {
   addPlace: (tripId: string, day: number, slot: SlotItem) => Promise<void>;
   removePlace: (tripId: string, day: number, slotId: string) => Promise<void>;
   deleteSlot: (tripId: string, day: number, slotId: string) => Promise<void>;
+  /** 지웠던 기본 시간대를 그날에 다시 표시 */
+  restoreDefaultSlots: (tripId: string, day: number) => Promise<void>;
   setSlotTime: (tripId: string, day: number, slotId: string, time: string) => Promise<void>;
   updateSlot: (tripId: string, day: number, slot: SlotItem) => Promise<void>;
   fillAISlot: (tripId: string, day: number, slot: SlotItem) => Promise<void>;
@@ -41,13 +43,11 @@ function updateDaySlot(trip: Trip, day: number, slotItem: SlotItem): Trip {
     days: trip.days.map((dayPlan) => {
       if (dayPlan.day !== day) return dayPlan;
       const exists = dayPlan.slots.some((slot) => slot.slot === slotItem.slot);
-      const slots = exists
-        ? dayPlan.slots.map((slot) =>
-            slot.slot === slotItem.slot ? slotItem : slot,
-          )
-        : [...dayPlan.slots, slotItem].sort((a, b) =>
-            a.time.localeCompare(b.time),
-          );
+      const slots = (
+        exists
+          ? dayPlan.slots.map((slot) => (slot.slot === slotItem.slot ? slotItem : slot))
+          : [...dayPlan.slots, slotItem]
+      ).sort((a, b) => a.time.localeCompare(b.time));
       return { ...dayPlan, slots };
     }),
     updatedAt: new Date().toISOString(),
@@ -74,7 +74,9 @@ function migrateTrip(trip: Trip): Trip {
   let mutated = false;
   const days = trip.days.map((dayPlan) => {
     const presentIds = new Set(dayPlan.slots.map((s) => s.slot));
-    const missing = TIME_SLOTS.filter((s) => !presentIds.has(s.id));
+    // 사용자가 일부러 지운 기본 시간대는 다시 채우지 않는다
+    const hidden = new Set(dayPlan.hiddenSlots ?? []);
+    const missing = TIME_SLOTS.filter((s) => !presentIds.has(s.id) && !hidden.has(s.id));
     if (missing.length === 0) return dayPlan;
     mutated = true;
     const newSlots: SlotItem[] = [
@@ -422,17 +424,43 @@ export const useTripStore = create<TripStore>()((set, get) => {
   },
 
   deleteSlot: async (tripId, day, slotId) => {
+    const isDefault = TIME_SLOTS.some((s) => s.id === slotId);
     const next = get().trips.map((trip) => {
       if (trip.id !== tripId) return trip;
       return {
         ...trip,
-        days: trip.days.map((dayPlan) =>
-          dayPlan.day !== day
-            ? dayPlan
-            : { ...dayPlan, slots: dayPlan.slots.filter((s) => s.slot !== slotId) },
-        ),
+        days: trip.days.map((dayPlan) => {
+          if (dayPlan.day !== day) return dayPlan;
+          const hidden = new Set(dayPlan.hiddenSlots ?? []);
+          if (isDefault) hidden.add(slotId);
+          return {
+            ...dayPlan,
+            slots: dayPlan.slots.filter((s) => s.slot !== slotId),
+            ...(hidden.size ? { hiddenSlots: [...hidden] } : {}),
+          };
+        }),
         updatedAt: new Date().toISOString(),
       };
+    });
+    set({ trips: next });
+    await persistLocal(next);
+    const updated = next.find((t) => t.id === tripId);
+    if (updated) await commit(updated);
+  },
+
+  restoreDefaultSlots: async (tripId, day) => {
+    const next = get().trips.map((trip) => {
+      if (trip.id !== tripId) return trip;
+      const cleared = {
+        ...trip,
+        days: trip.days.map((dayPlan) => {
+          if (dayPlan.day !== day) return dayPlan;
+          const { hiddenSlots: _hidden, ...rest } = dayPlan;
+          return rest;
+        }),
+        updatedAt: new Date().toISOString(),
+      };
+      return migrateTrip(cleared); // 빠진 기본 시간대를 다시 채운다
     });
     set({ trips: next });
     await persistLocal(next);

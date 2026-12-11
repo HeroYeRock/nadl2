@@ -14,6 +14,8 @@ interface Props {
   onRemove: () => void;
   onChangeTime?: (time: string) => void;
   onDelete?: () => void;
+  /** 장소가 든 칸을 다른 장소/시각/라벨로 바꾸기 */
+  onEdit?: () => void;
   blocked?: boolean;
   blockedReason?: string;
 }
@@ -91,6 +93,7 @@ export function TimelineItem({
   onRemove,
   onChangeTime,
   onDelete,
+  onEdit,
   blocked,
   blockedReason,
 }: Props) {
@@ -113,7 +116,7 @@ export function TimelineItem({
               <Text style={styles.blockedText}>
                 {blockedReason ?? "비행기 이동 시간대"}
               </Text>
-              {isCustom && onDelete ? (
+              {onDelete ? (
                 <Pressable onPress={onDelete} hitSlop={8} style={styles.deleteInline}>
                   <Ionicons name="trash-outline" size={14} color={Colors.error} />
                 </Pressable>
@@ -133,19 +136,27 @@ export function TimelineItem({
         {!isLast ? <View style={styles.line} /> : null}
       </View>
 
-      <Pressable onPress={slot.place ? undefined : onAdd} style={styles.cardWrap}>
+      <Pressable onPress={slot.place ? onEdit : onAdd} style={styles.cardWrap}>
         <View style={styles.card}>
           <View style={styles.badgeRow}>
             <View style={[styles.badge, { backgroundColor: info.bgColor }]}>
               <Ionicons name={info.icon as any} size={12} color={info.color} />
               <Text style={[styles.badgeText, { color: info.color }]}>{badgeLabel}</Text>
             </View>
-            {isCustom && onDelete ? (
-              <Pressable onPress={onDelete} hitSlop={8} style={styles.deleteBtn}>
-                <Ionicons name="trash-outline" size={15} color={Colors.error} />
-                <Text style={styles.deleteText}>삭제</Text>
-              </Pressable>
-            ) : null}
+            <View style={styles.actionRow}>
+              {slot.place && onEdit ? (
+                <Pressable onPress={onEdit} hitSlop={8} style={styles.deleteBtn}>
+                  <Ionicons name="create-outline" size={15} color={Colors.textSecond} />
+                  <Text style={styles.editText}>변경</Text>
+                </Pressable>
+              ) : null}
+              {onDelete ? (
+                <Pressable onPress={onDelete} hitSlop={8} style={styles.deleteBtn}>
+                  <Ionicons name="trash-outline" size={15} color={Colors.error} />
+                  <Text style={styles.deleteText}>삭제</Text>
+                </Pressable>
+              ) : null}
+            </View>
           </View>
 
           {slot.place ? (
@@ -186,6 +197,8 @@ export function TimelineItem({
 }
 
 const styles = StyleSheet.create({
+  actionRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  editText: { fontSize: 12, fontWeight: "800", color: Colors.textSecond },
   row: {
     flexDirection: "row",
     gap: 12,
