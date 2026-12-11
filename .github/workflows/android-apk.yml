@@ -23,10 +23,14 @@ jobs:
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
       EXPO_PUBLIC_GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
       EXPO_PUBLIC_NAVER_MAP_CLIENT_ID: ${{ secrets.NAVER_MAP_CLIENT_ID }}
+      # 앱 안 업데이트 알림이 비교할 빌드 번호 (= Release 태그 android-<번호>)
+      EXPO_PUBLIC_APP_BUILD: ${{ github.run_number }}
       NODE_OPTIONS: --max-old-space-size=6144
       GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 30
 
       - uses: actions/setup-node@v4
         with:
@@ -67,8 +71,16 @@ jobs:
           ls -lh "$APK"
           cp "$APK" nadl2.apk
           TAG="android-${{ github.run_number }}"
+          # 이전 릴리스 이후 커밋 제목을 '변경 내용'으로 (앱 업데이트 팝업에 표시)
+          PREV=$(gh release view --json targetCommitish -q .targetCommitish 2>/dev/null || true)
+          if [ -n "$PREV" ] && git cat-file -e "$PREV" 2>/dev/null; then
+            CHANGES=$(git log --no-merges --pretty='- %s' "$PREV..HEAD" | sed 's/ (#[0-9]*)$//' | head -8)
+          else
+            CHANGES=$(git log --no-merges --pretty='- %s' -5 | sed 's/ (#[0-9]*)$//')
+          fi
+          NOTES=$(printf '%s\n\n휴대폰에서 nadl2.apk 를 내려받아 설치하세요. (커밋 %s)' "$CHANGES" "${{ github.sha }}")
           gh release create "$TAG" nadl2.apk \
             --target "${{ github.sha }}" \
             --title "Nadl2 Android #${{ github.run_number }}" \
-            --notes "휴대폰에서 nadl2.apk 를 내려받아 설치하세요. (커밋 ${{ github.sha }})" \
+            --notes "$NOTES" \
             --latest
