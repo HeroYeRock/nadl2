@@ -87,7 +87,13 @@ export function AddPlaceInline({
       return;
     }
     setSelectedSlot(id);
-    setTime(slotTime(id));
+    if (editSlot) {
+      // 변경 모드: 아이콘을 누르면 그 시간대의 기본 시각과 이름으로 바꾼다
+      setTime(SLOT_MAP[id]?.defaultTime ?? slotTime(id));
+      setLabel(SLOT_MAP[id]?.label ?? "");
+    } else {
+      setTime(slotTime(id));
+    }
   }
 
   const searchHint = useMemo(() => {
@@ -217,14 +223,16 @@ export function AddPlaceInline({
         </View>
       </View>
 
-      {editSlot && detailsChanged && !preview ? (
+      {editSlot && !preview ? (
         <Pressable
           onPress={saveDetails}
           disabled={!timeOk || isSaving}
           style={[styles.saveDetailsBtn, (!timeOk || isSaving) && { opacity: 0.5 }]}
         >
           <Ionicons name="checkmark" size={16} color="white" />
-          <Text style={styles.previewConfirmText}>장소는 그대로, 시각·라벨만 저장</Text>
+          <Text style={styles.previewConfirmText}>
+            {detailsChanged ? "변경 저장" : "변경 저장 (장소를 바꾸려면 아래에서 검색)"}
+          </Text>
         </Pressable>
       ) : null}
 
