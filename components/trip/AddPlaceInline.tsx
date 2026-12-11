@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { Colors } from "@/constants/colors";
-import { SLOT_MAP, TIME_SLOTS } from "@/constants/timeSlots";
+import { PLACE_CATEGORIES, SLOT_MAP, categoryByLabel } from "@/constants/timeSlots";
 import { getPlaceDetail, searchPlaces, type PlaceSuggestion } from "@/services/api";
 import { useTripStore } from "@/stores/tripStore";
 import type { Place, SlotId, SlotItem } from "@/types/trip";
@@ -63,15 +63,15 @@ export function AddPlaceInline({
     dayPlan?.slots.find((s) => s.slot === id)?.time ?? SLOT_MAP[id]?.defaultTime ?? "12:00";
 
   const editIsDefault = !!editSlot && !!SLOT_MAP[editSlot.slot as SlotId];
-  const startSlot: SlotId | null = editSlot
-    ? editIsDefault
-      ? (editSlot.slot as SlotId)
-      : null
-    : initialSlot ?? null;
+  // 빈 칸(아침/오후/…)을 눌러 열었으면 그 칸에 채운다
+  const targetSlot: SlotId | null = !editSlot && initialSlot ? initialSlot : null;
+  const startCat =
+    categoryByLabel(editSlot?.customLabel) ??
+    PLACE_CATEGORIES.find((c) => c.slotId && c.slotId === (editIsDefault ? editSlot!.slot : initialSlot));
 
-  const [selectedSlot, setSelectedSlot] = useState<SlotId | null>(startSlot);
+  const [catKey, setCatKey] = useState<string | null>(startCat?.key ?? null);
   const [time, setTime] = useState(
-    editSlot ? editSlot.time : startSlot ? slotTime(startSlot) : "",
+    editSlot ? editSlot.time : initialSlot ? slotTime(initialSlot) : "",
   );
   const [label, setLabel] = useState(editSlot?.customLabel ?? "");
   const [query, setQuery] = useState("");
@@ -81,25 +81,27 @@ export function AddPlaceInline({
   const [preview, setPreview] = useState<Place | null>(null);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
 
-  function pickSlot(id: SlotId) {
-    if (selectedSlot === id) {
-      setSelectedSlot(null);
+  const cat = PLACE_CATEGORIES.find((c) => c.key === catKey);
+
+  function pickCategory(key: string) {
+    if (catKey === key) {
+      setCatKey(null);
+      if (categoryByLabel(label)) setLabel("");
       return;
     }
-    setSelectedSlot(id);
-    if (editSlot) {
-      // 변경 모드: 아이콘을 누르면 그 시간대의 기본 시각과 이름으로 바꾼다
-      setTime(SLOT_MAP[id]?.defaultTime ?? slotTime(id));
-      setLabel(SLOT_MAP[id]?.label ?? "");
-    } else {
-      setTime(slotTime(id));
+    const next = PLACE_CATEGORIES.find((c) => c.key === key)!;
+    setCatKey(key);
+    setLabel(next.label);
+    // 특정 칸을 채우는 중이면 시각은 그 칸 그대로, 아니면 종류별 추천 시각
+    if (!targetSlot) {
+      setTime(next.slotId ? slotTime(next.slotId as SlotId) : next.defaultTime);
     }
   }
 
   const searchHint = useMemo(() => {
-    const info = selectedSlot ? SLOT_MAP[selectedSlot] : undefined;
-    return `${destination || ""} ${info?.description ?? ""}`.trim() || "장소 검색";
-  }, [selectedSlot, destination]);
+    const desc = cat?.description ?? (targetSlot ? SLOT_MAP[targetSlot]?.description : undefined);
+    return `${destination || ""} ${desc ?? ""}`.trim() || "장소 검색";
+  }, [cat, targetSlot, destination]);
 
   useEffect(() => {
     const text = query.trim();
@@ -119,6 +121,8 @@ export function AddPlaceInline({
   const timeOk = isValidTime(time);
   const canPick = timeOk;
   const trimmedLabel = label.trim() || undefined;
+  const labelFor = (slotId?: string) =>
+    slotId && SLOT_MAP[slotId]?.label === trimmedLabel ? undefined : trimmedLabel;
 
   async function openPreview(s: PlaceSuggestion) {
     if (!canPick) return;
@@ -152,16 +156,32 @@ export function AddPlaceInline({
         place: preview,
         isAIFilled: false,
       });
-    } else if (selectedSlot && time === slotTime(selectedSlot) && !trimmedLabel) {
-      // 기본 시간대 칸에 그대로 넣기
-      await addPlace(tripId, day, { slot: selectedSlot, time, place: preview });
+    } else if (targetSlot) {
+      // 눌러서 연 빈 칸에 채우기
+      await addPlace(tripId, day, {
+        slot: targetSlot,
+        time,
+        place: preview,
+        customLabel: labelFor(targetSlot),
+      });
+    } else if (
+      cat?.slotId &&
+      time === slotTime(cat.slotId as SlotId) &&
+      !dayPlan?.slots.find((s) => s.slot === cat.slotId)?.place
+    ) {
+      // 아침/점심/일몰: 비어 있는 기본 칸에 그대로 넣기
+      await addPlace(tripId, day, {
+        slot: cat.slotId,
+        time,
+        place: preview,
+        customLabel: labelFor(cat.slotId),
+      });
     } else {
-      // 시각을 바꿨거나 라벨을 적었으면 새 칸으로
       await addPlace(tripId, day, {
         slot: customIdRef.current,
         time,
         place: preview,
-        customLabel: trimmedLabel ?? (selectedSlot ? SLOT_MAP[selectedSlot]?.label : undefined),
+        customLabel: trimmedLabel,
       });
     }
     setIsSaving(false);
@@ -180,12 +200,12 @@ export function AddPlaceInline({
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.slotList}>
-        {TIME_SLOTS.map((item) => {
-          const active = selectedSlot === item.id;
+        {PLACE_CATEGORIES.map((item) => {
+          const active = catKey === item.key;
           return (
             <Pressable
-              key={item.id}
-              onPress={() => pickSlot(item.id as SlotId)}
+              key={item.key}
+              onPress={() => pickCategory(item.key)}
               style={[styles.slotChip, active && styles.slotChipActive]}
             >
               <Ionicons name={item.icon as any} size={14} color={active ? "white" : item.color} />
@@ -213,9 +233,7 @@ export function AddPlaceInline({
           <TextInput
             value={label}
             onChangeText={setLabel}
-            placeholder={
-              selectedSlot ? `라벨 (선택, 기본: ${SLOT_MAP[selectedSlot]?.label})` : "라벨 (선택, 예: 호텔 체크인)"
-            }
+            placeholder="라벨 (선택, 예: 호텔 체크인)"
             placeholderTextColor={Colors.textThird}
             maxLength={20}
             style={styles.labelInput}
