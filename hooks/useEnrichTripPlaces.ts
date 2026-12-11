@@ -43,12 +43,21 @@ export function useEnrichTripPlaces(trip?: Trip) {
         const enriched = await getPlaceDetail(target.placeId, { withInsights: true });
         if (cancelled) continue;
 
+        // 조회하는 동안 사용자가 그 칸을 지우거나 다른 장소로 바꿨으면 건드리지 않는다
+        // (예전 칸이 되살아나거나 수정이 되돌아가는 문제 방지)
+        const now0 = useTripStore.getState().trips.find((t) => t.id === trip!.id);
+        const current = now0?.days
+          .find((d) => d.day === target!.day)
+          ?.slots.find((s) => s.slot === target!.slot.slot);
+        if (!current?.place || current.place.placeId !== target.placeId) continue;
+        target = { ...target, slot: current };
+
         const original = target.slot.place;
         const now = new Date().toISOString();
 
         if (!enriched) {
           // 조회 실패해도 enrichedAt 마킹 → 다음 진입 시 무한 재시도 방지
-          await addPlace(latest.id, target.day, {
+          await addPlace(trip!.id, target.day, {
             ...target.slot,
             place: { ...original, enrichedAt: now },
           });
@@ -57,7 +66,7 @@ export function useEnrichTripPlaces(trip?: Trip) {
 
         // 기존 slot 의 place 를 enrich. 위치/사진 등은 enrich 결과로 덮어쓰되,
         // AI 추천 플래그, 거리 등 클라이언트 메타는 보존.
-        await addPlace(latest.id, target.day, {
+        await addPlace(trip!.id, target.day, {
           ...target.slot,
           place: {
             ...enriched,
