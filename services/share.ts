@@ -37,6 +37,7 @@ interface SlimSlot {
   sl: string; // slot id
   ti: string; // time
   cl?: string; // customLabel
+  ct?: string; // category
   p?: SlimPlace; // place
 }
 
@@ -138,6 +139,7 @@ function tripToSlim(trip: Trip): SlimTrip {
         s: day.slots.map((slot) => {
           const slim: SlimSlot = { sl: slot.slot, ti: slot.time };
           if (slot.customLabel) slim.cl = slot.customLabel;
+          if (slot.category) slim.ct = slot.category;
           if (slot.place) slim.p = slimPlace(slot.place);
           return slim;
         }),
@@ -169,6 +171,7 @@ function slimToTrip(slim: SlimTrip): Trip | null {
         slot: slot.sl,
         time: slot.ti,
         customLabel: slot.cl,
+        category: slot.ct,
         place: slot.p ? fatPlace(slot.p) : undefined,
       })),
     })),

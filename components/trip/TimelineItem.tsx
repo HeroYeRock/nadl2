@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Colors } from "@/constants/colors";
-import { categoryByLabel, getSlotInfo, isCustomSlotId } from "@/constants/timeSlots";
+import { categoryByKey, categoryByLabel, getSlotInfo, isCustomSlotId } from "@/constants/timeSlots";
 import type { SlotItem } from "@/types/trip";
 
 interface Props {
@@ -100,9 +100,9 @@ export function TimelineItem({
   const isCustom = isCustomSlotId(slot.slot);
   // 라벨이 기본 시간대 이름(아침/점심/…)이면 그 시간대 아이콘·색을 쓴다
   const base = getSlotInfo(slot.slot);
-  const cat = categoryByLabel(slot.customLabel);
+  const cat = categoryByKey(slot.category) ?? categoryByLabel(slot.customLabel);
   const info = cat ? { ...base, icon: cat.icon, color: cat.color, bgColor: cat.bgColor } : base;
-  const badgeLabel = slot.customLabel || info.label;
+  const badgeLabel = slot.customLabel || cat?.label || info.label;
 
   if (blocked && !slot.place) {
     return (

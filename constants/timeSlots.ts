@@ -125,6 +125,10 @@ export const PLACE_CATEGORIES: PlaceCategory[] = [
   { key: "hotel", label: "숙소", icon: "bed-outline", color: "#6E6E73", bgColor: "#EFEFF4", defaultTime: "15:00", description: "호텔 체크인, 숙소" },
 ];
 
+export function categoryByKey(key?: string): PlaceCategory | undefined {
+  return key ? PLACE_CATEGORIES.find((c) => c.key === key) : undefined;
+}
+
 /** 라벨(아침/쇼핑/…)에 맞는 아이콘·색 정보 */
 export function categoryByLabel(label?: string): PlaceCategory | undefined {
   const t = label?.trim();

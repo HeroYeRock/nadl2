@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { Colors } from "@/constants/colors";
-import { PLACE_CATEGORIES, SLOT_MAP, categoryByLabel } from "@/constants/timeSlots";
+import { PLACE_CATEGORIES, SLOT_MAP, categoryByKey, categoryByLabel } from "@/constants/timeSlots";
 import { getPlaceDetail, searchPlaces, type PlaceSuggestion } from "@/services/api";
 import { useTripStore } from "@/stores/tripStore";
 import type { Place, SlotId, SlotItem } from "@/types/trip";
@@ -66,6 +66,7 @@ export function AddPlaceInline({
   // 빈 칸(아침/오후/…)을 눌러 열었으면 그 칸에 채운다
   const targetSlot: SlotId | null = !editSlot && initialSlot ? initialSlot : null;
   const startCat =
+    categoryByKey(editSlot?.category) ??
     categoryByLabel(editSlot?.customLabel) ??
     PLACE_CATEGORIES.find((c) => c.slotId && c.slotId === (editIsDefault ? editSlot!.slot : initialSlot));
 
@@ -83,17 +84,16 @@ export function AddPlaceInline({
 
   const cat = PLACE_CATEGORIES.find((c) => c.key === catKey);
 
+  // 아이콘은 종류만 고른다 (라벨은 그대로 유지)
   function pickCategory(key: string) {
     if (catKey === key) {
       setCatKey(null);
-      if (categoryByLabel(label)) setLabel("");
       return;
     }
     const next = PLACE_CATEGORIES.find((c) => c.key === key)!;
     setCatKey(key);
-    setLabel(next.label);
-    // 특정 칸을 채우는 중이면 시각은 그 칸 그대로, 아니면 종류별 추천 시각
-    if (!targetSlot) {
+    // 특정 칸을 채우거나 고치는 중이면 시각은 그대로, 새로 추가할 땐 종류별 추천 시각
+    if (!targetSlot && !editSlot) {
       setTime(next.slotId ? slotTime(next.slotId as SlotId) : next.defaultTime);
     }
   }
@@ -135,11 +135,14 @@ export function AddPlaceInline({
 
   // 변경 모드: 장소는 그대로 두고 시각·라벨만 저장
   const detailsChanged =
-    !!editSlot && (time !== editSlot.time || trimmedLabel !== (editSlot.customLabel || undefined));
+    !!editSlot &&
+    (time !== editSlot.time ||
+      trimmedLabel !== (editSlot.customLabel || undefined) ||
+      (catKey ?? undefined) !== editSlot.category);
   async function saveDetails() {
     if (!editSlot || !timeOk) return;
     setIsSaving(true);
-    await updateSlot(tripId, day, { ...editSlot, time, customLabel: trimmedLabel });
+    await updateSlot(tripId, day, { ...editSlot, time, customLabel: trimmedLabel, category: catKey ?? undefined });
     setIsSaving(false);
     onClose();
   }
@@ -153,6 +156,7 @@ export function AddPlaceInline({
         ...editSlot,
         time,
         customLabel: trimmedLabel,
+        category: catKey ?? undefined,
         place: preview,
         isAIFilled: false,
       });
@@ -163,6 +167,7 @@ export function AddPlaceInline({
         time,
         place: preview,
         customLabel: labelFor(targetSlot),
+        category: catKey ?? undefined,
       });
     } else if (
       cat?.slotId &&
@@ -175,13 +180,15 @@ export function AddPlaceInline({
         time,
         place: preview,
         customLabel: labelFor(cat.slotId),
+        category: catKey ?? undefined,
       });
     } else {
       await addPlace(tripId, day, {
         slot: customIdRef.current,
         time,
         place: preview,
-        customLabel: trimmedLabel,
+        customLabel: trimmedLabel ?? cat?.label,
+        category: catKey ?? undefined,
       });
     }
     setIsSaving(false);
@@ -229,7 +236,11 @@ export function AddPlaceInline({
           />
         </View>
         <View style={styles.labelBox}>
-          <Ionicons name="bookmark-outline" size={16} color={Colors.textThird} />
+          <Ionicons
+            name={(cat?.icon ?? "bookmark-outline") as any}
+            size={16}
+            color={cat?.color ?? Colors.textThird}
+          />
           <TextInput
             value={label}
             onChangeText={setLabel}
