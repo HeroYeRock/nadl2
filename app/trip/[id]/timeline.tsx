@@ -46,7 +46,9 @@ export default function TimelineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { trip } = useTrip(id);
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // PC 웹(넓은 브라우저)만 좌우 분할, 휴대폰·폴드·앱은 위아래(일차 탭 → 지도 → 일정)
+  const isPcSplit = Platform.OS === "web" && width >= 1024;
   const [mapOpen, setMapOpen] = useState(true);
 
   const [activeDay, setActiveDay] = useState(1);
@@ -370,6 +372,64 @@ export default function TimelineScreen() {
   const focused = directionsTarget ?? focusedPlace;
   const directionsMode = resolveMode(directionsTarget?.place ?? ({ lat: 0, lng: 0 } as Place));
   const mapHeight = Math.round(Math.min(560, Math.max(260, height * 0.45)));
+
+  if (isPcSplit) {
+    const timelineRatio = inDirectionsMode ? 35 : 40;
+    return (
+      <View style={styles.screen}>
+        {header}
+        <View style={styles.splitContainer}>
+          <View style={[styles.splitLeft, { width: `${timelineRatio}%` as `${number}%` }]}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+            >
+              {renderSlots(inDirectionsMode)}
+            </ScrollView>
+          </View>
+          <View style={[styles.splitRight, { width: `${100 - timelineRatio}%` as `${number}%` }]}>
+            <EmbedMap
+              mode={inDirectionsMode ? "directions" : "browse"}
+              places={inDirectionsMode ? [] : focused?.place ? [focused.place] : places}
+              selectedSlot={focused ?? undefined}
+              origin={origin}
+              travelMode={directionsMode}
+              destination={trip.destination}
+              region={trip.region}
+            />
+            {focused ? (
+              <Pressable
+                onPress={() => {
+                  setDirectionsTarget(null);
+                  setFocusedPlace(null);
+                }}
+                style={styles.mapOverlayBack}
+              >
+                <Ionicons name="chevron-back" size={16} color="white" />
+                <Text style={styles.mapOverlayBackText}>전체 동선</Text>
+              </Pressable>
+            ) : null}
+            {focused?.place ? (
+              <Pressable
+                onPress={() => {
+                  const slot = focused;
+                  if (!slot?.place) return;
+                  const url = directionsTarget
+                    ? directionsUrl(slot.place, resolveMode(slot.place), origin, trip.region)
+                    : placeMapsUrl(slot.place, trip.region);
+                  openExternalMaps(url);
+                }}
+                style={styles.mapOverlayExternal}
+              >
+                <Ionicons name="open-outline" size={14} color="white" />
+                <Text style={styles.mapOverlayExternalText}>새 탭에서 지도 열기</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
