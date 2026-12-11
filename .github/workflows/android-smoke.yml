@@ -1,0 +1,74 @@
+# 앱이 켜지자마자 꺼지는 문제를 찾기 위한 진단용 워크플로.
+# x86_64 로 빌드해 에뮬레이터에서 실행하고, 크래시 로그(logcat)를 아티팩트로 남긴다.
+name: Android smoke test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
+      EXPO_PUBLIC_NAVER_MAP_CLIENT_ID: ${{ secrets.NAVER_MAP_CLIENT_ID }}
+      NODE_OPTIONS: --max-old-space-size=6144
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx expo prebuild -p android --clean --no-install
+      - name: Build release APK (x86_64)
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Write run script
+        run: |
+          cat > smoke.sh <<'EOF'
+          set -x
+          adb install -r android/app/build/outputs/apk/release/app-release.apk
+          adb logcat -c
+          adb shell am start -n com.caosjhj.nadl2/.MainActivity
+          sleep 45
+          adb shell pidof com.caosjhj.nadl2 && echo "APP_ALIVE" || echo "APP_DEAD"
+          adb logcat -d > logcat-full.txt
+          grep -E "AndroidRuntime|FATAL|ReactNativeJS|ReactNative|Hermes|libc|DEBUG|expo|nadl2" logcat-full.txt > logcat-app.txt || true
+          tail -n 300 logcat-app.txt
+          adb exec-out screencap -p > screen.png
+          EOF
+
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash smoke.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-logs
+          path: |
+            logcat-full.txt
+            logcat-app.txt
+            screen.png
