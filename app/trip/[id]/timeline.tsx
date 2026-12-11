@@ -17,7 +17,7 @@ import { EmbedMap } from "@/components/trip/EmbedMap";
 import { PlaceInsights } from "@/components/trip/PlaceInsights";
 import { Colors } from "@/constants/colors";
 import { REGION_MAP } from "@/constants/regions";
-import { getSlotInfo, isCustomSlotId } from "@/constants/timeSlots";
+import { categoryByKey, categoryByLabel, getSlotInfo, isCustomSlotId } from "@/constants/timeSlots";
 import { useEnrichTripPlaces } from "@/hooks/useEnrichTripPlaces";
 import { useTrip } from "@/hooks/useTrip";
 import { useTripWeather } from "@/hooks/useTripWeather";
@@ -41,22 +41,13 @@ import type { Place, SlotItem, Trip } from "@/types/trip";
 
 type ModeOverride = "auto" | "driving";
 
-/**
- * "분할 레이아웃을 띄울만한 화면" 판단.
- * 폭만 보면 폴드7 펼침 (CSS ~700~870) 이 누락될 수 있어서
- * 짧은 변(min(width, height))이 600 이상이면 와이드로 간주.
- * → 일반 폰 가로(예: 844x390)는 짧은 변이 작아서 제외됨.
- */
-const WIDE_MIN_SIDE = 600;
 
 export default function TimelineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { trip } = useTrip(id);
-  const { width, height } = useWindowDimensions();
-  const isWide = Math.min(width, height) >= WIDE_MIN_SIDE;
-  // 폭이 800 미만일 때는 좌 컬럼이 너무 좁아져서 카드 깨짐 → 50:50 + 항상 컴팩트
-  const isNarrowSplit = isWide && width < 800;
+  const { height } = useWindowDimensions();
+  const [mapOpen, setMapOpen] = useState(true);
 
   const [activeDay, setActiveDay] = useState(1);
   const [modeOverride, setModeOverride] = useState<ModeOverride>("auto");
@@ -117,7 +108,7 @@ export default function TimelineScreen() {
   }
 
   const region = REGION_MAP[trip.region];
-  const inDirectionsMode = isWide && !!directionsTarget;
+  const inDirectionsMode = !!directionsTarget;
 
   function resolveMode(place: Place): TravelMode {
     if (modeOverride === "driving") return "driving";
@@ -131,17 +122,15 @@ export default function TimelineScreen() {
   // 넓은 화면(PC·태블릿)은 오른쪽 미리보기 지도도 함께 갱신하고,
   // 모든 화면에서 지도 페이지를 연다 (PC 웹은 새 탭, 모바일은 지도 앱).
   function handleViewOnMap(slot: SlotItem) {
-    if (isWide) {
-      setDirectionsTarget(null);
-      setFocusedPlace(slot);
-    }
-    openExternalMaps(placeMapsUrl(slot.place!, trip.region));
+    setDirectionsTarget(null);
+    setFocusedPlace(slot);
+    openExternalMaps(placeMapsUrl(slot.place!, trip!.region));
   }
 
   function handleDirections(slot: SlotItem) {
-    if (isWide) setDirectionsTarget(slot);
+    setDirectionsTarget(slot);
     const mode = resolveMode(slot.place!);
-    openExternalMaps(directionsUrl(slot.place!, mode, origin, trip.region));
+    openExternalMaps(directionsUrl(slot.place!, mode, origin, trip!.region));
   }
 
   function geoBadgeLabel(): string {
@@ -172,7 +161,7 @@ export default function TimelineScreen() {
         </Text>
         <Text style={styles.heroTitle}>{trip.title}</Text>
         <Text style={styles.heroSub}>
-          일정 보기 · 화면 {width}×{height} · {isWide ? "분할" : "단일"}
+          일정 보기
         </Text>
       </View>
 
@@ -281,12 +270,14 @@ export default function TimelineScreen() {
             const distanceKm = origin
               ? haversineKm(origin, { lat: place.lat, lng: place.lng })
               : null;
-            const info = getSlotInfo(slot.slot);
-            const badgeLabel =
-              isCustomSlotId(slot.slot) && slot.customLabel ? slot.customLabel : info.label;
+            const baseInfo = getSlotInfo(slot.slot);
+            const cat = categoryByKey(slot.category) ?? categoryByLabel(slot.customLabel);
+            const info = cat ? { ...baseInfo, icon: cat.icon, color: cat.color, bgColor: cat.bgColor } : baseInfo;
+            const custom = slot.customLabel?.trim();
+            const badgeLabel = cat?.label ?? (isCustomSlotId(slot.slot) ? custom || info.label : info.label);
+            const subLabel = custom && custom !== badgeLabel ? custom : undefined;
             const isActiveTarget =
-              isWide &&
-              ((directionsTarget && directionsTarget.slot === slot.slot && directionsTarget.time === slot.time) ||
+              !!((directionsTarget && directionsTarget.slot === slot.slot && directionsTarget.time === slot.time) ||
                 (focusedPlace && focusedPlace.slot === slot.slot && focusedPlace.time === slot.time));
 
             return (
@@ -302,6 +293,7 @@ export default function TimelineScreen() {
                     <Ionicons name={info.icon as any} size={12} color={info.color} />
                     <Text style={[styles.badgeText, { color: info.color }]}>{badgeLabel}</Text>
                   </View>
+                  {subLabel ? <Text style={styles.subLabel}>{subLabel}</Text> : null}
 
                   <Text style={[styles.placeName, compact && styles.placeNameCompact]} numberOfLines={2}>
                     {place.name}
@@ -373,89 +365,12 @@ export default function TimelineScreen() {
     </>
   );
 
-  // ──────────── Wide layout ────────────
-  if (isWide) {
-    const places = filledSlots
-      .map((s) => s.place)
-      .filter((p): p is Place => !!p);
+  // ──────────── 한 줄 레이아웃: 일차 탭 → (접고 펴는) 지도 → 세부 일정 ────────────
+  const places = filledSlots.map((s) => s.place).filter((p): p is Place => !!p);
+  const focused = directionsTarget ?? focusedPlace;
+  const directionsMode = resolveMode(directionsTarget?.place ?? ({ lat: 0, lng: 0 } as Place));
+  const mapHeight = Math.round(Math.min(560, Math.max(260, height * 0.45)));
 
-    // 좁은 분할 화면(Fold 펼침, < 800px) 에서는 50:50, 넓은 화면은 40:60
-    let timelineRatio: number;
-    if (isNarrowSplit) {
-      timelineRatio = inDirectionsMode ? 50 : 50;
-    } else {
-      timelineRatio = inDirectionsMode ? 35 : 40;
-    }
-    const timelineWidth = `${timelineRatio}%` as `${number}%`;
-    const mapWidth = `${100 - timelineRatio}%` as `${number}%`;
-    const focused = directionsTarget ?? focusedPlace;
-    const focusedSlotItem = focused ?? undefined;
-    const directionsMode = resolveMode(directionsTarget?.place ?? { lat: 0, lng: 0 } as Place);
-    // 좁은 분할에서는 항상 컴팩트 카드 사용
-    const useCompactCards = inDirectionsMode || isNarrowSplit;
-
-    return (
-      <View style={styles.screen}>
-        {header}
-        <View style={styles.splitContainer}>
-          <View style={[styles.splitLeft, { width: timelineWidth }]}>
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-            >
-              {renderSlots(useCompactCards)}
-            </ScrollView>
-          </View>
-          <View style={[styles.splitRight, { width: mapWidth }]}>
-            <EmbedMap
-              mode={inDirectionsMode ? "directions" : "browse"}
-              places={
-                inDirectionsMode
-                  ? []
-                  : focused?.place
-                    ? [focused.place]
-                    : places
-              }
-              selectedSlot={focusedSlotItem}
-              origin={origin}
-              travelMode={directionsMode}
-              destination={trip.destination}
-              region={trip.region}
-            />
-            {inDirectionsMode ? (
-              <Pressable
-                onPress={() => setDirectionsTarget(null)}
-                style={styles.mapOverlayBack}
-              >
-                <Ionicons name="chevron-back" size={16} color="white" />
-                <Text style={styles.mapOverlayBackText}>일정 모드</Text>
-              </Pressable>
-            ) : null}
-            {(directionsTarget ?? focused) ? (
-              <Pressable
-                onPress={() => {
-                  const slot = directionsTarget ?? focused;
-                  if (!slot?.place) return;
-                  const url = directionsTarget
-                    ? directionsUrl(slot.place, resolveMode(slot.place), origin, trip.region)
-                    : placeMapsUrl(slot.place, trip.region);
-                  openExternalMaps(url);
-                }}
-                style={styles.mapOverlayExternal}
-              >
-                <Ionicons name="open-outline" size={14} color="white" />
-                <Text style={styles.mapOverlayExternalText}>
-                  {Platform.OS === "web" ? "새 탭에서 지도 열기" : "지도 앱에서 열기"}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-      </View>
-    );
-  }
-
-  // ──────────── Mobile layout (< 900px) ────────────
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -463,6 +378,62 @@ export default function TimelineScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
       >
         {header}
+
+        <View style={styles.mapSection}>
+          <Pressable onPress={() => setMapOpen((v) => !v)} style={styles.mapToggle}>
+            <Ionicons name="map-outline" size={16} color={Colors.primary} />
+            <Text style={styles.mapToggleTitle}>
+              {activeDay}일차 지도{focused?.place ? ` · ${focused.place.name}` : ""}
+            </Text>
+            <View style={{ flex: 1 }} />
+            <Text style={styles.mapToggleText}>{mapOpen ? "접기" : "펼치기"}</Text>
+            <Ionicons name={mapOpen ? "chevron-up" : "chevron-down"} size={16} color={Colors.textSecond} />
+          </Pressable>
+          {mapOpen ? (
+            <View style={[styles.mapBox, { height: mapHeight }]}>
+              <EmbedMap
+                mode={inDirectionsMode ? "directions" : "browse"}
+                places={inDirectionsMode ? [] : focused?.place ? [focused.place] : places}
+                selectedSlot={focused ?? undefined}
+                origin={origin}
+                travelMode={directionsMode}
+                destination={trip.destination}
+                region={trip.region}
+              />
+              {focused ? (
+                <Pressable
+                  onPress={() => {
+                    setDirectionsTarget(null);
+                    setFocusedPlace(null);
+                  }}
+                  style={styles.mapOverlayBack}
+                >
+                  <Ionicons name="chevron-back" size={16} color="white" />
+                  <Text style={styles.mapOverlayBackText}>전체 동선</Text>
+                </Pressable>
+              ) : null}
+              {focused?.place ? (
+                <Pressable
+                  onPress={() => {
+                    const slot = focused;
+                    if (!slot?.place) return;
+                    const url = directionsTarget
+                      ? directionsUrl(slot.place, resolveMode(slot.place), origin, trip.region)
+                      : placeMapsUrl(slot.place, trip.region);
+                    openExternalMaps(url);
+                  }}
+                  style={styles.mapOverlayExternal}
+                >
+                  <Ionicons name="open-outline" size={14} color="white" />
+                  <Text style={styles.mapOverlayExternalText}>
+                    {Platform.OS === "web" ? "새 탭에서 지도 열기" : "지도 앱에서 열기"}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+
         {renderSlots(false)}
       </ScrollView>
     </View>
@@ -649,6 +620,26 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderRightColor: Colors.border,
   },
+  subLabel: { fontSize: 12, fontWeight: "700", color: Colors.textThird, marginTop: 4 },
+  mapSection: {
+    marginHorizontal: 20,
+    marginBottom: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.card,
+    overflow: "hidden",
+  },
+  mapToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  mapToggleTitle: { fontSize: 14, fontWeight: "900", color: Colors.textPrimary, flexShrink: 1 },
+  mapToggleText: { fontSize: 12, fontWeight: "800", color: Colors.textSecond },
+  mapBox: { position: "relative", backgroundColor: Colors.bg },
   splitRight: {
     height: "100%",
     position: "relative",
