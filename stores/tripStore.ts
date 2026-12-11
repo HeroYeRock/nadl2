@@ -98,6 +98,7 @@ function rowToTrip(row: any): Trip {
     days: row.days ?? [],
     arrivalTime: row.arrival_time ?? undefined,
     departureTime: row.departure_time ?? undefined,
+    transport: row.transport === "ferry" || row.transport === "flight" ? row.transport : undefined,
     ownerId: row.user_id ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -116,6 +117,8 @@ function tripToRow(trip: Trip, userId: string) {
     days: trip.days,
     arrival_time: trip.arrivalTime ?? null,
     departure_time: trip.departureTime ?? null,
+    // 0008 마이그레이션 전에도 비행기 일정 저장이 깨지지 않도록 지정된 경우에만 보낸다
+    ...(trip.transport ? { transport: trip.transport } : {}),
     created_at: trip.createdAt,
     updated_at: trip.updatedAt,
   };
@@ -146,6 +149,7 @@ function tripToUpdateRow(trip: Trip) {
     days: trip.days,
     arrival_time: trip.arrivalTime ?? null,
     departure_time: trip.departureTime ?? null,
+    ...(trip.transport ? { transport: trip.transport } : {}),
   };
 }
 

@@ -63,6 +63,7 @@ export function mergeTrips(base: Trip, local: Trip, remote: Trip): Trip {
     duration: shapeFrom.duration,
     arrivalTime: pick(base.arrivalTime, local.arrivalTime, remote.arrivalTime),
     departureTime: pick(base.departureTime, local.departureTime, remote.departureTime),
+    transport: pick(base.transport, local.transport, remote.transport),
     days,
   };
 }
