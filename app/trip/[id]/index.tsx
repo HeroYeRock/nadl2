@@ -8,6 +8,7 @@ import { TripMap } from "@/components/map/TripMap";
 import { CalendarPicker } from "@/components/ui/CalendarPicker";
 import { AIRecommendSheet } from "@/components/trip/AIRecommendSheet";
 import { CollabSheet } from "@/components/trip/CollabSheet";
+import { FlightTimeSheet } from "@/components/trip/FlightTimeSheet";
 import { AddPlaceInline } from "@/components/trip/AddPlaceInline";
 import { TimelineItem } from "@/components/trip/TimelineItem";
 import { Colors } from "@/constants/colors";
@@ -56,6 +57,7 @@ export default function TripDetailScreen() {
   const [addSlot, setAddSlot] = useState<SlotId | undefined>(undefined);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [collabOpen, setCollabOpen] = useState(false);
+  const [flightOpen, setFlightOpen] = useState(false);
   const [pendingStart, setPendingStart] = useState<string>();
   const [pendingEnd, setPendingEnd] = useState<string>();
   const { trip, stats, removePlace, deleteSlot, setSlotTime, updateTrip } = useTrip(id);
@@ -249,15 +251,21 @@ export default function TripDetailScreen() {
             </Text>
             <Ionicons name="pencil" size={12} color="rgba(255,255,255,0.7)" />
           </Pressable>
+          <Pressable onPress={() => setFlightOpen(true)} style={styles.dateRow}>
+            <Ionicons name="airplane-outline" size={14} color="white" />
+            <Text style={styles.dateRowText}>
+              {trip.arrivalTime || trip.departureTime
+                ? `${trip.arrivalTime ?? "--"} 도착 / ${trip.departureTime ?? "--"} 출발 (${getAirportInfo(trip.destination).airport})`
+                : "비행기 시간 추가"}
+            </Text>
+            <Ionicons name="pencil" size={12} color="rgba(255,255,255,0.7)" />
+          </Pressable>
 
           <View style={styles.progressLine}>
             <View style={[styles.progressFill, { width: `${stats.progress * 100}%` }]} />
           </View>
           <Text style={styles.progressText}>
             {stats.filledSlots}/{stats.totalSlots}개 슬롯 완료
-            {trip.arrivalTime || trip.departureTime
-              ? ` · ✈️ ${trip.arrivalTime ?? "--"} 도착 / ${trip.departureTime ?? "--"} 출발 (${getAirportInfo(trip.destination).airport})`
-              : ""}
           </Text>
         </View>
 
@@ -386,6 +394,18 @@ export default function TripDetailScreen() {
       </ScrollView>
 
       <CollabSheet trip={trip} visible={collabOpen} onClose={() => setCollabOpen(false)} />
+
+      <FlightTimeSheet
+        visible={flightOpen}
+        destination={trip.destination}
+        arrivalTime={trip.arrivalTime}
+        departureTime={trip.departureTime}
+        onClose={() => setFlightOpen(false)}
+        onSave={async (arrivalTime, departureTime) => {
+          setFlightOpen(false);
+          await updateTrip(trip.id, { arrivalTime, departureTime });
+        }}
+      />
 
       <AIRecommendSheet
         recommendation={ai.recommendation}
