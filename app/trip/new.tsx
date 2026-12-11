@@ -20,7 +20,8 @@ import {
   arrivalReadyMinutes,
   departureCutoffMinutes,
   formatMinutes,
-  getAirportInfo,
+  getTerminalInfo,
+  type TransportMode,
 } from "@/services/airports";
 import { searchPlaces, type PlaceSuggestion } from "@/services/api";
 import { daysInclusive, durationLabelKo, formatShortKo, ymdFromToday } from "@/services/dates";
@@ -34,7 +35,7 @@ const THEMES: { id: ThemeId; title: string; desc: string; icon: keyof typeof Ion
   { id: "nature", title: "힐링", desc: "산책, 공원, 여유로운 루트 중심", icon: "leaf-outline", color: Colors.food },
 ];
 
-const STEPS = ["지역", "목적지", "기간", "비행기", "테마", "확인"];
+const STEPS = ["지역", "목적지", "기간", "교통편", "테마", "확인"];
 
 export default function NewTripScreen() {
   const insets = useSafeAreaInsets();
@@ -49,6 +50,7 @@ export default function NewTripScreen() {
   const [arrivalTime, setArrivalTime] = useState("14:00");
   const [departureTime, setDepartureTime] = useState("18:00");
   const [useFlight, setUseFlight] = useState(true);
+  const [transportMode, setTransportMode] = useState<TransportMode>("flight");
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
@@ -99,6 +101,7 @@ export default function NewTripScreen() {
       startDate,
       arrivalTime: useFlight ? arrivalTime : undefined,
       departureTime: useFlight ? departureTime : undefined,
+      transport: useFlight && transportMode === "ferry" ? "ferry" : undefined,
     });
     router.replace(`/trip/${trip.id}`);
   }
@@ -229,6 +232,8 @@ export default function NewTripScreen() {
             destination={destination}
             useFlight={useFlight}
             setUseFlight={setUseFlight}
+            mode={transportMode}
+            setMode={setTransportMode}
             arrivalTime={arrivalTime}
             setArrivalTime={setArrivalTime}
             departureTime={departureTime}
@@ -276,7 +281,7 @@ export default function NewTripScreen() {
             </View>
             {useFlight ? (
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>비행기</Text>
+                <Text style={styles.summaryLabel}>{transportMode === "ferry" ? "배" : "비행기"}</Text>
                 <Text style={styles.summaryValue}>
                   도착 {arrivalTime} / 출발 {departureTime}
                 </Text>
@@ -319,6 +324,8 @@ interface FlightStepProps {
   destination: string;
   useFlight: boolean;
   setUseFlight: (v: boolean) => void;
+  mode: TransportMode;
+  setMode: (v: TransportMode) => void;
   arrivalTime: string;
   setArrivalTime: (v: string) => void;
   departureTime: string;
@@ -329,42 +336,42 @@ function FlightStep({
   destination,
   useFlight,
   setUseFlight,
+  mode,
+  setMode,
   arrivalTime,
   setArrivalTime,
   departureTime,
   setDepartureTime,
 }: FlightStepProps) {
-  const info = getAirportInfo(destination);
-  const arriveReady = useFlight ? arrivalReadyMinutes(arrivalTime, destination) : null;
-  const departureCutoff = useFlight ? departureCutoffMinutes(departureTime, destination) : null;
+  const info = getTerminalInfo(destination, mode);
+  const arriveReady = useFlight ? arrivalReadyMinutes(arrivalTime, destination, mode) : null;
+  const departureCutoff = useFlight ? departureCutoffMinutes(departureTime, destination, mode) : null;
+  const choices: { key: string; label: string; active: boolean; onPress: () => void }[] = [
+    { key: "flight", label: "비행기", active: useFlight && mode === "flight", onPress: () => { setUseFlight(true); setMode("flight"); } },
+    { key: "ferry", label: "배", active: useFlight && mode === "ferry", onPress: () => { setUseFlight(true); setMode("ferry"); } },
+    { key: "skip", label: "건너뛰기", active: !useFlight, onPress: () => setUseFlight(false) },
+  ];
 
   return (
     <View>
       <View style={flightStyles.toggleRow}>
-        <Pressable
-          onPress={() => setUseFlight(true)}
-          style={[flightStyles.toggleChip, useFlight && flightStyles.toggleChipActive]}
-        >
-          <Text style={[flightStyles.toggleText, useFlight && flightStyles.toggleTextActive]}>
-            비행기 시간 반영
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setUseFlight(false)}
-          style={[flightStyles.toggleChip, !useFlight && flightStyles.toggleChipActive]}
-        >
-          <Text style={[flightStyles.toggleText, !useFlight && flightStyles.toggleTextActive]}>
-            건너뛰기
-          </Text>
-        </Pressable>
+        {choices.map((c) => (
+          <Pressable
+            key={c.key}
+            onPress={c.onPress}
+            style={[flightStyles.toggleChip, c.active && flightStyles.toggleChipActive]}
+          >
+            <Text style={[flightStyles.toggleText, c.active && flightStyles.toggleTextActive]}>{c.label}</Text>
+          </Pressable>
+        ))}
       </View>
 
       {useFlight ? (
         <>
           <View style={flightStyles.airportInfo}>
-            <Ionicons name="airplane-outline" size={16} color={Colors.primary} />
+            <Ionicons name={mode === "ferry" ? "boat-outline" : "airplane-outline"} size={16} color={Colors.primary} />
             <Text style={flightStyles.airportText}>
-              {destination || "목적지"} · {info.airport} 공항 (시내까지 ≈ {info.transitMinutes}분)
+              {destination || "목적지"} · {info.label} (시내까지 ≈ {info.transitMinutes}분)
             </Text>
           </View>
 
@@ -380,7 +387,7 @@ function FlightStep({
           <View style={flightStyles.timeRow}>
             <TimeInput value={departureTime} onChange={setDepartureTime} />
             <Text style={flightStyles.hint}>
-              공항 도착 권장 ≈ {departureCutoff !== null ? formatMinutes(departureCutoff) : "--:--"}
+              {info.kind} 도착 권장 ≈ {departureCutoff !== null ? formatMinutes(departureCutoff) : "--:--"}
             </Text>
           </View>
 
@@ -393,7 +400,7 @@ function FlightStep({
         </>
       ) : (
         <Text style={flightStyles.skipNote}>
-          비행기 시간을 반영하지 않으면 모든 슬롯에 일정을 채웁니다. 나중에 편집 화면에서도 바꿀 수 있어요.
+          교통편 시간을 반영하지 않으면 모든 슬롯에 일정을 채웁니다. 나중에 편집 화면에서도 바꿀 수 있어요.
         </Text>
       )}
     </View>

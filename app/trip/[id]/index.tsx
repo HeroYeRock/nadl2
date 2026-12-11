@@ -16,7 +16,7 @@ import { REGION_MAP } from "@/constants/regions";
 import { useAIRecommend } from "@/hooks/useAIRecommend";
 import { useTrip } from "@/hooks/useTrip";
 import { useTripWeather } from "@/hooks/useTripWeather";
-import { getAirportInfo } from "@/services/airports";
+import { getTerminalInfo } from "@/services/airports";
 import { daysInclusive, durationLabelKo, formatShortKo } from "@/services/dates";
 import { naverPlaceUrl, usesNaverMap } from "@/services/maps";
 import { buildScheduleText, createShareUrl } from "@/services/share";
@@ -252,11 +252,11 @@ export default function TripDetailScreen() {
             <Ionicons name="pencil" size={12} color="rgba(255,255,255,0.7)" />
           </Pressable>
           <Pressable onPress={() => setFlightOpen(true)} style={styles.dateRow}>
-            <Ionicons name="airplane-outline" size={14} color="white" />
+            <Ionicons name={trip.transport === "ferry" ? "boat-outline" : "airplane-outline"} size={14} color="white" />
             <Text style={styles.dateRowText}>
               {trip.arrivalTime || trip.departureTime
-                ? `${trip.arrivalTime ?? "--"} 도착 / ${trip.departureTime ?? "--"} 출발 (${getAirportInfo(trip.destination).airport})`
-                : "비행기 시간 추가"}
+                ? `${trip.arrivalTime ?? "--"} 도착 / ${trip.departureTime ?? "--"} 출발 (${getTerminalInfo(trip.destination, trip.transport).label})`
+                : "교통편 시간 추가 (비행기·배)"}
             </Text>
             <Ionicons name="pencil" size={12} color="rgba(255,255,255,0.7)" />
           </Pressable>
@@ -372,8 +372,8 @@ export default function TripDetailScreen() {
             const inWindow = isSlotInFlightWindow(trip, activeDay, slot);
             const reason = !inWindow
               ? activeDay === 1
-                ? "공항 도착 / 호텔 이동"
-                : "공항으로 이동 / 체크인"
+                ? `${trip.transport === "ferry" ? "항구" : "공항"} 도착 / 호텔 이동`
+                : `${trip.transport === "ferry" ? "항구로 이동 / 승선 수속" : "공항으로 이동 / 체크인"}`
               : undefined;
             return (
               <TimelineItem
@@ -400,10 +400,13 @@ export default function TripDetailScreen() {
         destination={trip.destination}
         arrivalTime={trip.arrivalTime}
         departureTime={trip.departureTime}
+        transport={trip.transport}
         onClose={() => setFlightOpen(false)}
-        onSave={async (arrivalTime, departureTime) => {
+        onSave={async (arrivalTime, departureTime, mode) => {
           setFlightOpen(false);
-          await updateTrip(trip.id, { arrivalTime, departureTime });
+          // 비행기는 기본값이라 원래 값이 없으면 저장하지 않는다 (교통편 컬럼이 없는 DB 에서도 동작)
+          const transport = mode === "ferry" ? "ferry" : trip.transport ? "flight" : undefined;
+          await updateTrip(trip.id, { arrivalTime, departureTime, transport });
         }}
       />
 

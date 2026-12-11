@@ -83,6 +83,8 @@ export interface Trip {
   arrivalTime?: string;
   /** 출발일 비행기 출발 시각, "HH:MM" (현지). 마지막 day 기준. */
   departureTime?: string;
+  /** 도착/출발 교통편. 없으면 비행기 */
+  transport?: "flight" | "ferry";
   /** 일정 주인 user id (클라우드에서 받은 경우). 내 id 와 다르면 함께 편집 중인 일정 */
   ownerId?: string;
   createdAt: string;
@@ -104,6 +106,7 @@ export interface NewTripForm {
   startDate: string;
   arrivalTime?: string;
   departureTime?: string;
+  transport?: "flight" | "ferry";
 }
 
 function makeTripId(): string {
@@ -141,6 +144,7 @@ export function createEmptyTrip(form: NewTripForm): Trip {
     }),
     arrivalTime: form.arrivalTime,
     departureTime: form.departureTime,
+    transport: form.transport === "ferry" ? "ferry" : undefined,
     createdAt: now,
     updatedAt: now,
   };

@@ -22,12 +22,12 @@ export function isSlotInFlightWindow(
   const slotMinutes = parseHHMM(slotTime);
 
   if (day === 1 && trip.arrivalTime) {
-    const ready = arrivalReadyMinutes(trip.arrivalTime, trip.destination);
+    const ready = arrivalReadyMinutes(trip.arrivalTime, trip.destination, trip.transport);
     if (ready !== null && slotMinutes < ready) return false;
   }
 
   if (day === trip.duration && trip.departureTime) {
-    const cutoff = departureCutoffMinutes(trip.departureTime, trip.destination);
+    const cutoff = departureCutoffMinutes(trip.departureTime, trip.destination, trip.transport);
     if (cutoff !== null && slotMinutes > cutoff) return false;
   }
 

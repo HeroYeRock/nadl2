@@ -25,7 +25,7 @@ import {
   arrivalReadyMinutes,
   departureCutoffMinutes,
   formatMinutes,
-  getAirportInfo,
+  getTerminalInfo,
 } from "@/services/airports";
 import {
   autoMode,
@@ -474,22 +474,28 @@ function FlightBanner({
   day,
   position,
 }: {
-  trip: { arrivalTime?: string; departureTime?: string; destination: string; duration: number };
+  trip: {
+    arrivalTime?: string;
+    departureTime?: string;
+    destination: string;
+    duration: number;
+    transport?: "flight" | "ferry";
+  };
   day: number;
   position: "arrival" | "departure";
 }) {
   if (position === "arrival") {
     if (day !== 1 || !trip.arrivalTime) return null;
-    const info = getAirportInfo(trip.destination);
-    const ready = arrivalReadyMinutes(trip.arrivalTime, trip.destination);
+    const info = getTerminalInfo(trip.destination, trip.transport);
+    const ready = arrivalReadyMinutes(trip.arrivalTime, trip.destination, trip.transport);
     return (
       <View style={bannerStyles.row}>
         <View style={bannerStyles.iconWrap}>
-          <Ionicons name="airplane-outline" size={16} color={Colors.primary} />
+          <Ionicons name={info.mode === "ferry" ? "boat-outline" : "airplane-outline"} size={16} color={Colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={bannerStyles.title}>
-            {trip.arrivalTime} 도착 · {info.airport} 공항
+            {trip.arrivalTime} 도착 · {info.label}
           </Text>
           <Text style={bannerStyles.sub}>
             시내 이동 ≈ {info.transitMinutes}분 · 호텔 도착 ≈{" "}
@@ -501,20 +507,24 @@ function FlightBanner({
   }
 
   if (day !== trip.duration || !trip.departureTime) return null;
-  const info = getAirportInfo(trip.destination);
-  const cutoff = departureCutoffMinutes(trip.departureTime, trip.destination);
+  const info = getTerminalInfo(trip.destination, trip.transport);
+  const cutoff = departureCutoffMinutes(trip.departureTime, trip.destination, trip.transport);
   return (
     <View style={[bannerStyles.row, { marginTop: 8 }]}>
       <View style={bannerStyles.iconWrap}>
-        <Ionicons name="airplane" size={16} color={Colors.primary} style={{ transform: [{ rotate: "90deg" }] }} />
+        {info.mode === "ferry" ? (
+          <Ionicons name="boat" size={16} color={Colors.primary} />
+        ) : (
+          <Ionicons name="airplane" size={16} color={Colors.primary} style={{ transform: [{ rotate: "90deg" }] }} />
+        )}
       </View>
       <View style={{ flex: 1 }}>
         <Text style={bannerStyles.title}>
-          {trip.departureTime} 출발 · {info.airport} 공항
+          {trip.departureTime} 출발 · {info.label}
         </Text>
         <Text style={bannerStyles.sub}>
-          공항 도착 권장 ≈ {cutoff !== null ? formatMinutes(cutoff) : "--:--"} (이동 +
-          체크인 2시간)
+          {info.kind} 도착 권장 ≈ {cutoff !== null ? formatMinutes(cutoff) : "--:--"} (이동 +{" "}
+          {info.mode === "ferry" ? "승선 수속 1시간" : "체크인 2시간"})
         </Text>
       </View>
     </View>

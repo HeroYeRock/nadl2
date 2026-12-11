@@ -64,6 +64,7 @@ interface SlimTrip {
   du: number; // duration
   a?: string; // arrivalTime
   dp?: string; // departureTime
+  tr?: "ferry"; // transport (비행기면 생략)
   d: SlimDay[]; // days
 }
 
@@ -129,6 +130,7 @@ function tripToSlim(trip: Trip): SlimTrip {
     du: trip.duration,
     a: trip.arrivalTime,
     dp: trip.departureTime,
+    ...(trip.transport === "ferry" ? { tr: "ferry" as const } : {}),
     d: trip.days.map((day) => {
       const out: SlimDay = {
         n: day.day,
@@ -158,6 +160,7 @@ function slimToTrip(slim: SlimTrip): Trip | null {
     destination: slim.ds,
     arrivalTime: slim.a,
     departureTime: slim.dp,
+    transport: slim.tr === "ferry" ? "ferry" : undefined,
     days: slim.d.map((day) => ({
       day: day.n,
       date: day.dt,
