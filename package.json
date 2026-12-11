@@ -12,7 +12,7 @@
     "postinstall": "patch-package"
   },
   "dependencies": {
-    "@expo/vector-icons": "latest",
+    "@expo/vector-icons": "^15.0.2",
     "@gorhom/bottom-sheet": "latest",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.45.0",
@@ -20,8 +20,8 @@
     "expo-build-properties": "^55.0.14",
     "expo-linking": "~55.0.15",
     "expo-location": "^55.1.10",
-    "expo-media-library": "latest",
-    "expo-router": "latest",
+    "expo-media-library": "~55.0.21",
+    "expo-router": "~55.0.18",
     "expo-updates": "~55.0.24",
     "expo-web-browser": "^55.0.16",
     "lz-string": "^1.5.0",
