@@ -35,3 +35,4 @@ jobs:
             curl -sSL -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36" -b /tmp/c -c /tmp/c "https://accounts.google.com/o/oauth2/v2/auth?client_id=$ID&redirect_uri=$cb&scope=openid%20email%20profile&nonce=check&state=check&hl=ko" -o /tmp/g.html -w 'FINAL=%{http_code}\n'
             echo "SHOWN[$cb]: $(grep -oE '[a-z0-9.-]*(supabase\.co|vercel\.app)|data-app-name="[^"]*"|data-third-party[^>]{0,80}|Nadl2' /tmp/g.html | sort | uniq -c | tr '\n' ';')"
           done
+          echo "SITE_FILE=$(curl -sS https://nadl2.vercel.app/googlec6bec8100c02d869.html | head -c 80)"
