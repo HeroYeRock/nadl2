@@ -41,7 +41,7 @@ export default function RootLayout() {
     if (!ready) return;
     const first = segments[0];
     const inAuthGroup = first === "login";
-    const inCallback = first === "auth-callback";
+    const inCallback = first === "auth-callback" || first === "google-callback";
     const inShare = first === "share" || first === "embed";
     const inJoin = first === "join";
 
@@ -95,6 +95,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="login" />
         <Stack.Screen name="auth-callback" />
+        <Stack.Screen name="google-callback" />
         <Stack.Screen name="share" />
         <Stack.Screen name="embed" />
         <Stack.Screen name="join" />

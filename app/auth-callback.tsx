@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { Colors } from "@/constants/colors";
+import { finishGoogle, runningGoogle } from "@/services/googleAuth";
 import { supabase } from "@/services/supabase";
 
 /**
@@ -25,6 +26,14 @@ export default function AuthCallbackScreen() {
 
     async function handle() {
       try {
+        // 앱에서 진행 중인 구글 로그인이 있으면 그 결과만 기다린다
+        const running = runningGoogle();
+        if (running) {
+          const { error } = await running;
+          if (!cancelled) router.replace(error ? "/login" : "/(tabs)");
+          return;
+        }
+
         let url: string | null = null;
 
         if (Platform.OS === "web" && typeof window !== "undefined") {
@@ -49,6 +58,15 @@ export default function AuthCallbackScreen() {
         const params = new URLSearchParams(raw);
         const access_token = params.get("access_token");
         const refresh_token = params.get("refresh_token");
+        // 로그인하는 사이 앱이 종료됐다가 다시 열린 경우
+        if (params.get("id_token")) {
+          const { error } = await finishGoogle(raw);
+          if (cancelled) return;
+          if (error) setMessage(error);
+          setTimeout(() => router.replace(error ? "/login" : "/(tabs)"), error ? 2000 : 0);
+          return;
+        }
+
         const errorDesc = params.get("error_description") || params.get("error");
 
         if (errorDesc) {

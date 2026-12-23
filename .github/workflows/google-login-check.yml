@@ -1,0 +1,24 @@
+# 구글 로그인 설정 점검: 공개 값인 OAuth 클라이언트 ID 를 확인하고,
+# 새 콜백 주소가 구글에 등록됐는지 본다. (비밀 값은 출력하지 않는다)
+name: Google login check
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+    steps:
+      - run: |
+          LOC=$(curl -sS -o /dev/null -w '%{redirect_url}' "$SUPABASE_URL/auth/v1/authorize?provider=google")
+          ID=$(printf '%s' "$LOC" | grep -oE 'client_id=[^&]+' | cut -d= -f2)
+          echo "CLIENT_ID=$ID"
+          NEXT=$(curl -sS -o /dev/null -w '%{redirect_url}' "https://accounts.google.com/o/oauth2/v2/auth?client_id=$ID&redirect_uri=https%3A%2F%2Fnadl2.vercel.app%2Fgoogle-callback&response_type=id_token&scope=openid%20email%20profile&nonce=check&state=check")
+          case "$NEXT" in
+            *oauth/error*) echo "CALLBACK=NOT_REGISTERED" ;;
+            https://accounts.google.com/*) echo "CALLBACK=OK" ;;
+            *) echo "CALLBACK=UNKNOWN" ;;
+          esac
+          for p in about privacy; do curl -sS "https://nadl2.vercel.app/$p" | grep -o '<title>[^<]*' ; done
