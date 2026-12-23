@@ -48,7 +48,7 @@ export function TripHero({ scene, title, kicker, sub, onBack, actions, height = 
           {children}
         </View>
         <View style={styles.wideArt}>
-          <Scene kind={scene} height="100%" />
+          <Scene kind={scene} />
         </View>
       </View>
       </View>

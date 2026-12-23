@@ -30,7 +30,7 @@ export function TripCard({ trip, onPress, showActions, onEdit, onDelete, shared 
         style={({ pressed }) => pressed && { opacity: 0.85 }}
       >
         <View style={{ aspectRatio: showActions ? 2.5 : 2 }}>
-          <Scene kind={sceneFor(trip.destination, trip.region, trip.transport)} height="100%" />
+          <Scene kind={sceneFor(trip.destination, trip.region, trip.transport)} />
         </View>
         {shared ? (
           <View style={styles.sharedBadge}>
