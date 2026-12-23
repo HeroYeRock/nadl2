@@ -11,7 +11,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Colors } from "@/constants/colors";
+import { Scene } from "@/components/ui/Scene";
+import { Colors, Display } from "@/constants/colors";
 import { signIn, signInWithGoogle, signUp } from "@/services/auth";
 
 type Mode = "signin" | "signup";
@@ -72,11 +73,15 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={[styles.screen, { paddingTop: insets.top + 40 }]}
+      style={[styles.screen, { paddingTop: insets.top + 24 }]}
     >
+      <View style={styles.form}>
+      <View style={styles.art}>
+        <Scene kind="sea" height={190} />
+      </View>
       <Text style={styles.title}>Nadl2</Text>
       <Text style={styles.subtitle}>
-        {mode === "signin" ? "로그인하고 일정을 동기화하세요" : "이메일로 가입하기"}
+        {mode === "signin" ? "해외도 나들이처럼 쉽게" : "이메일로 가입하기"}
       </Text>
 
       {mode === "signup" && (
@@ -163,19 +168,22 @@ export default function LoginScreen() {
             : "이미 계정이 있어요. 로그인"}
         </Text>
       </Pressable>
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  form: { width: "100%", maxWidth: 420, alignSelf: "center" },
+  art: { borderRadius: 24, overflow: "hidden", marginBottom: 22 },
   screen: {
     flex: 1,
     backgroundColor: Colors.bg,
     paddingHorizontal: 24,
   },
   title: {
-    fontSize: 36,
-    fontWeight: "900",
+    fontSize: 38,
+    ...Display,
     color: Colors.primary,
     marginBottom: 8,
   },
@@ -186,7 +194,7 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: Colors.card,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 14,
     fontSize: 15,
@@ -207,14 +215,14 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     backgroundColor: Colors.primary,
-    borderRadius: 8,
-    paddingVertical: 14,
+    borderRadius: 25,
+    paddingVertical: 15,
     alignItems: "center",
     marginTop: 12,
   },
   primaryBtnText: {
     color: "#fff",
-    fontWeight: "900",
+    fontWeight: "700",
     fontSize: 15,
   },
   switchBtn: {
@@ -240,7 +248,7 @@ const styles = StyleSheet.create({
   dividerText: {
     color: Colors.textThird,
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "500",
   },
   googleBtn: {
     flexDirection: "row",
@@ -250,12 +258,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: 8,
-    paddingVertical: 13,
+    borderRadius: 25,
+    paddingVertical: 14,
   },
   googleBtnText: {
     color: Colors.textPrimary,
-    fontWeight: "800",
+    fontWeight: "600",
     fontSize: 14,
   },
 });

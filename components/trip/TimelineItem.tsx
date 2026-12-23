@@ -78,9 +78,9 @@ function EditableTime({
       }}
       hitSlop={6}
       style={styles.timeTapWrap}
+      accessibilityLabel={`${time} 시각 바꾸기`}
     >
       <Text style={[styles.time, blocked && styles.timeBlocked]}>{time}</Text>
-      <Ionicons name="pencil" size={8} color={Colors.textThird} />
     </Pressable>
   );
 }
@@ -118,13 +118,12 @@ export function TimelineItem({
         <View style={styles.cardWrap}>
           <View style={[styles.card, styles.cardBlocked]}>
             <View style={styles.blockedRow}>
-              <Ionicons name="airplane-outline" size={14} color={Colors.textThird} />
               <Text style={styles.blockedText}>
                 {blockedReason ?? "비행기 이동 시간대"}
               </Text>
               {onDelete ? (
-                <Pressable onPress={onDelete} hitSlop={8} style={styles.deleteInline}>
-                  <Ionicons name="trash-outline" size={14} color={Colors.error} />
+                <Pressable onPress={onDelete} hitSlop={8} accessibilityLabel="이 칸 삭제" style={styles.deleteInline}>
+                  <Ionicons name="trash-outline" size={16} color={Colors.textThird} />
                 </Pressable>
               ) : null}
             </View>
@@ -143,10 +142,10 @@ export function TimelineItem({
       </View>
 
       <Pressable onPress={slot.place ? onEdit : onAdd} style={styles.cardWrap}>
-        <View style={styles.card}>
+        <View style={[styles.card, !slot.place && styles.cardEmpty]}>
           <View style={styles.badgeRow}>
-            <View style={[styles.badge, { backgroundColor: info.bgColor }]}>
-              <Ionicons name={info.icon as any} size={12} color={info.color} />
+            <View style={styles.badge}>
+              <Ionicons name={info.icon as any} size={15} color={info.color} />
               <Text style={[styles.badgeText, { color: info.color }]}>{kindLabel}</Text>
             </View>
             {subLabel ? (
@@ -158,14 +157,17 @@ export function TimelineItem({
             <View style={styles.actionRow}>
               {slot.place && onEdit ? (
                 <Pressable onPress={onEdit} hitSlop={8} style={styles.deleteBtn}>
-                  <Ionicons name="create-outline" size={15} color={Colors.textSecond} />
                   <Text style={styles.editText}>변경</Text>
                 </Pressable>
               ) : null}
+              {slot.place && !isCustom ? (
+                <Pressable onPress={onRemove} hitSlop={8} accessibilityLabel="장소만 비우기" style={styles.deleteBtn}>
+                  <Text style={[styles.editText, { color: Colors.textThird }]}>비우기</Text>
+                </Pressable>
+              ) : null}
               {onDelete ? (
-                <Pressable onPress={onDelete} hitSlop={8} style={styles.deleteBtn}>
-                  <Ionicons name="trash-outline" size={15} color={Colors.error} />
-                  <Text style={styles.deleteText}>삭제</Text>
+                <Pressable onPress={onDelete} hitSlop={8} accessibilityLabel="이 칸 삭제" style={styles.deleteBtn}>
+                  <Ionicons name="trash-outline" size={17} color={Colors.textThird} />
                 </Pressable>
               ) : null}
             </View>
@@ -190,11 +192,6 @@ export function TimelineItem({
                   {slot.durationMin ? <Text style={styles.duration}>약 {slot.durationMin}분</Text> : null}
                 </View>
               </View>
-              {!isCustom ? (
-                <Pressable onPress={onRemove} style={styles.removeButton}>
-                  <Ionicons name="close" size={16} color={Colors.textThird} />
-                </Pressable>
-              ) : null}
             </View>
           ) : (
             <View style={styles.emptyRow}>
@@ -209,9 +206,9 @@ export function TimelineItem({
 }
 
 const styles = StyleSheet.create({
-  subLabel: { flexShrink: 1, marginLeft: 6, fontSize: 12, fontWeight: "700", color: Colors.textThird },
+  subLabel: { flexShrink: 1, marginLeft: 8, fontSize: 13, color: Colors.textThird },
   actionRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  editText: { fontSize: 12, fontWeight: "800", color: Colors.textSecond },
+  editText: { fontSize: 13, fontWeight: "600", color: Colors.primary },
   row: {
     flexDirection: "row",
     gap: 12,
@@ -220,23 +217,14 @@ const styles = StyleSheet.create({
   spine: {
     width: 46,
     alignItems: "center",
-    paddingTop: 6,
+    paddingTop: 12,
   },
-  time: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: Colors.textSecond,
-    marginBottom: 5,
-  },
-  timeTapWrap: {
-    alignItems: "center",
-    gap: 1,
-    marginBottom: 3,
-  },
+  time: { fontSize: 13, fontWeight: "700", color: Colors.textPrimary },
+  timeTapWrap: { marginBottom: 5, borderBottomWidth: 1, borderStyle: "dashed", borderBottomColor: Colors.borderLight },
   timeEdit: {
     width: 44,
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 12,
+    fontWeight: "600",
     color: Colors.primary,
     textAlign: "center",
     borderBottomWidth: 1,
@@ -250,70 +238,33 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     borderWidth: 2,
     borderColor: "white",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.16,
-    shadowRadius: 2,
-    elevation: 2,
   },
   line: {
     flex: 1,
     width: 1.5,
-    minHeight: 28,
+    minHeight: 14,
     backgroundColor: Colors.border,
     marginTop: 4,
   },
   cardWrap: {
     flex: 1,
-    paddingBottom: 12,
+    paddingBottom: 10,
   },
-  card: {
-    backgroundColor: Colors.card,
-    borderRadius: 8,
-    padding: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
-  },
+  card: { backgroundColor: Colors.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 11 },
+  cardEmpty: { backgroundColor: "transparent", borderWidth: 1.5, borderStyle: "dashed", borderColor: Colors.borderLight },
   badgeRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 8,
+    marginBottom: 3,
   },
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    alignSelf: "flex-start",
-    borderRadius: 6,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-  },
-  deleteBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    backgroundColor: "#FFE8E8",
-  },
-  deleteText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: Colors.error,
-  },
+  badge: { flexDirection: "row", alignItems: "center", gap: 5 },
+  deleteBtn: { minWidth: 28, height: 28, alignItems: "center", justifyContent: "center" },
   deleteInline: {
     marginLeft: "auto",
     padding: 2,
   },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: "800",
-  },
+  badgeText: { fontSize: 13, fontWeight: "700" },
   placeRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -323,8 +274,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   placeName: {
-    fontSize: 15,
-    fontWeight: "800",
+    fontSize: 16,
+    fontWeight: "700",
     color: Colors.textPrimary,
   },
   placeAddress: {
@@ -340,27 +291,24 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   rating: {
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.warning,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   aiBadge: {
     backgroundColor: Colors.aiBg,
-    borderRadius: 6,
+    borderRadius: 8,
     paddingVertical: 2,
     paddingHorizontal: 6,
   },
   aiText: {
-    fontSize: 10,
+    fontSize: 11,
     color: Colors.aiText,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   duration: {
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.textThird,
-  },
-  removeButton: {
-    padding: 4,
   },
   emptyRow: {
     flexDirection: "row",
@@ -381,14 +329,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.border,
     borderColor: Colors.bg,
   },
-  cardBlocked: {
-    backgroundColor: Colors.bg,
-    shadowOpacity: 0,
-    elevation: 0,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderStyle: "dashed",
-  },
+  cardBlocked: { backgroundColor: "transparent", paddingVertical: 8 },
   blockedRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -398,6 +339,6 @@ const styles = StyleSheet.create({
   blockedText: {
     fontSize: 12,
     color: Colors.textThird,
-    fontWeight: "700",
+    fontWeight: "500",
   },
 });

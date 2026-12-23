@@ -34,9 +34,8 @@ export default function TabsLayout() {
           height: 60 + bottomInset + 8,
           paddingTop: 8,
           paddingBottom: bottomInset + 8,
-          borderTopWidth: 1,
-          borderTopColor: Colors.border,
-          backgroundColor: "rgba(255,255,255,0.96)",
+          borderTopWidth: 0,
+          backgroundColor: Colors.card,
         },
       }}
     >
@@ -45,7 +44,7 @@ export default function TabsLayout() {
         options={{
           title: "홈",
           tabBarLabel: ({ color }) => <TabLabel label="홈" color={color} />,
-          tabBarIcon: ({ color, focused }) => <TabIcon name="home-outline" color={color} focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? "home" : "home-outline"} color={color} focused={focused} />,
         }}
       />
       <Tabs.Screen
@@ -53,7 +52,7 @@ export default function TabsLayout() {
         options={{
           title: "탐색",
           tabBarLabel: ({ color }) => <TabLabel label="탐색" color={color} />,
-          tabBarIcon: ({ color, focused }) => <TabIcon name="compass-outline" color={color} focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? "compass" : "compass-outline"} color={color} focused={focused} />,
         }}
       />
       <Tabs.Screen
@@ -62,11 +61,14 @@ export default function TabsLayout() {
           title: "",
           tabBarButton: () => (
             <Pressable
+              accessibilityRole="button"
               accessibilityLabel="새 여행 만들기"
               onPress={() => router.push("/trip/new")}
-              style={[styles.createButton, { bottom: bottomInset + 10 }]}
+              style={styles.createWrap}
             >
-              <Ionicons name="add" size={30} color="white" />
+              <View style={styles.createButton}>
+                <Text style={styles.createText}>새 여행</Text>
+              </View>
             </Pressable>
           ),
         }}
@@ -76,7 +78,7 @@ export default function TabsLayout() {
         options={{
           title: "내 여행",
           tabBarLabel: ({ color }) => <TabLabel label="내 여행" color={color} />,
-          tabBarIcon: ({ color, focused }) => <TabIcon name="albums-outline" color={color} focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? "albums" : "albums-outline"} color={color} focused={focused} />,
         }}
       />
       <Tabs.Screen
@@ -84,7 +86,7 @@ export default function TabsLayout() {
         options={{
           title: "설정",
           tabBarLabel: ({ color }) => <TabLabel label="설정" color={color} />,
-          tabBarIcon: ({ color, focused }) => <TabIcon name="person-outline" color={color} focused={focused} />,
+          tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? "person" : "person-outline"} color={color} focused={focused} />,
         }}
       />
     </Tabs>
@@ -102,26 +104,21 @@ const styles = StyleSheet.create({
     transform: [{ translateY: -1 }],
   },
   tabLabel: {
-    fontSize: 11,
-    fontWeight: "700",
+    fontSize: 12,
+    fontWeight: "500",
     lineHeight: 15,
     textAlign: "center",
     marginTop: 2,
     paddingBottom: 1,
   },
+  createWrap: { flex: 1, alignItems: "center", justifyContent: "center" },
   createButton: {
-    position: "absolute",
-    alignSelf: "center",
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    height: 44,
+    paddingHorizontal: 15,
+    borderRadius: 22,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    elevation: 6,
   },
+  createText: { color: "white", fontSize: 14, fontWeight: "700" },
 });

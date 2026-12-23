@@ -52,6 +52,11 @@ jobs:
           grep -E "AndroidRuntime|FATAL|ReactNativeJS|ReactNative|Hermes|libc|DEBUG|expo|nadl2" logcat-full.txt > logcat-app.txt || true
           tail -n 300 logcat-app.txt
           adb exec-out screencap -p > screen.png
+          # 로그인 없이 열리는 지도 화면 (앱 WebView → 웹 /embed)
+          adb shell "am start -a android.intent.action.VIEW -d 'nadl2:///embed?d=%7B%22mode%22%3A%22browse%22%2C%22places%22%3A%5B%7B%22name%22%3A%22osaka%22%2C%22lat%22%3A34.6873%2C%22lng%22%3A135.5262%7D%5D%2C%22destination%22%3A%22Osaka%22%2C%22region%22%3A%22jp%22%7D' com.caosjhj.nadl2"
+          sleep 30
+          adb shell pidof com.caosjhj.nadl2 && echo "MAP_ALIVE" || echo "MAP_DEAD"
+          adb exec-out screencap -p > screen-map.png
           EOF
 
       - name: Run on emulator
@@ -72,3 +77,4 @@ jobs:
             logcat-full.txt
             logcat-app.txt
             screen.png
+            screen-map.png

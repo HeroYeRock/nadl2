@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
   mapCard: {
     margin: 20,
     height: 240,
-    borderRadius: 8,
+    borderRadius: 12,
     overflow: "hidden",
     backgroundColor: Colors.card,
     borderWidth: 1,

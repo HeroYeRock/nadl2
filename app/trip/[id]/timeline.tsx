@@ -15,7 +15,11 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EmbedMap } from "@/components/trip/EmbedMap";
 import { PlaceInsights } from "@/components/trip/PlaceInsights";
-import { Colors } from "@/constants/colors";
+import { DayTabs } from "@/components/ui/DayTabs";
+import { sceneFor } from "@/components/ui/Scene";
+import { RoundButton, TripHero } from "@/components/ui/TripHero";
+import { Colors, Display, Page } from "@/constants/colors";
+import { durationLabelKo } from "@/services/dates";
 import { REGION_MAP } from "@/constants/regions";
 import { categoryByKey, categoryByLabel, getSlotInfo, isCustomSlotId } from "@/constants/timeSlots";
 import { useEnrichTripPlaces } from "@/hooks/useEnrichTripPlaces";
@@ -138,54 +142,34 @@ export default function TimelineScreen() {
   function geoBadgeLabel(): string {
     if (geoStatus === "loading") return "현위치 확인 중…";
     if (geoStatus === "granted") return "현위치 사용 중";
-    if (geoStatus === "denied") return "위치 권한 거부 — 길찾기는 도착지만 사용";
-    return "현위치 사용 불가 — 길찾기는 도착지만 사용";
+    if (geoStatus === "denied") return "위치 권한이 꺼져 있어요";
+    return "현위치를 찾지 못했어요";
   }
 
   // 공통 헤더 (hero + day tabs + 모드 row)
   const header = (
     <>
-      <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-        <View style={styles.heroTop}>
-          <Pressable onPress={() => router.back()} style={styles.iconBtn}>
-            <Ionicons name="chevron-back" size={22} color="white" />
-          </Pressable>
-          <Pressable
+      <TripHero
+        scene={sceneFor(trip.destination, trip.region, trip.transport)}
+        title={trip.title}
+        sub={`${region?.label ?? "여행"}, ${durationLabelKo(trip.duration)}`}
+        height={140}
+        slim
+        onBack={() => router.back()}
+        actions={
+          <RoundButton
+            icon="create-outline"
+            label="일정 수정"
             onPress={() => router.push({ pathname: "/trip/[id]", params: { id: trip.id } })}
-            style={styles.editBtn}
-          >
-            <Ionicons name="create-outline" size={14} color="white" />
-            <Text style={styles.editBtnText}>수정</Text>
-          </Pressable>
-        </View>
-        <Text style={styles.region}>
-          {region?.label ?? "여행"} · {trip.duration}일
-        </Text>
-        <Text style={styles.heroTitle}>{trip.title}</Text>
-        <Text style={styles.heroSub}>
-          일정 보기
-        </Text>
+          />
+        }
+      />
+
+      <View style={isPcSplit ? styles.pcTabs : [Page, { paddingTop: 14 }]}>
+        <DayTabs days={trip.days} active={activeDay} onChange={setActiveDay} />
       </View>
 
-      <View style={styles.dayTabs}>
-        {trip.days.map((day) => {
-          const active = activeDay === day.day;
-          return (
-            <Pressable
-              key={day.day}
-              onPress={() => setActiveDay(day.day)}
-              style={[styles.dayTab, active && styles.dayTabActive]}
-            >
-              <Text style={[styles.dayTabText, active && styles.dayTabTextActive]}>
-                {day.day}일차
-                {day.weather ? ` ${describeWeather(day.weather.code).emoji}` : ""}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <View style={styles.modeRow}>
+      <View style={[Page, styles.modeRow]}>
         <View style={styles.geoBadge}>
           <Ionicons
             name={geoStatus === "granted" ? "locate" : "locate-outline"}
@@ -200,7 +184,7 @@ export default function TimelineScreen() {
             style={[styles.modeChip, modeOverride === "auto" && styles.modeChipActive]}
           >
             <Text style={[styles.modeChipText, modeOverride === "auto" && styles.modeChipTextActive]}>
-              자동
+              자동 길찾기
             </Text>
           </Pressable>
           <Pressable
@@ -210,7 +194,7 @@ export default function TimelineScreen() {
             <Ionicons
               name="car-outline"
               size={12}
-              color={modeOverride === "driving" ? "white" : Colors.textSecond}
+              color={modeOverride === "driving" ? Colors.primary : Colors.textSecond}
             />
             <Text style={[styles.modeChipText, modeOverride === "driving" && styles.modeChipTextActive]}>
               차량
@@ -291,11 +275,11 @@ export default function TimelineScreen() {
                 </View>
 
                 <View style={[styles.card, compact && styles.cardCompact, isActiveTarget && styles.cardActive]}>
-                  <View style={[styles.badge, { backgroundColor: info.bgColor }]}>
-                    <Ionicons name={info.icon as any} size={12} color={info.color} />
+                  <View style={styles.badge}>
+                    <Ionicons name={info.icon as any} size={15} color={info.color} />
                     <Text style={[styles.badgeText, { color: info.color }]}>{badgeLabel}</Text>
+                    {subLabel ? <Text style={styles.subLabel}>{subLabel}</Text> : null}
                   </View>
-                  {subLabel ? <Text style={styles.subLabel}>{subLabel}</Text> : null}
 
                   <Text style={[styles.placeName, compact && styles.placeNameCompact]} numberOfLines={2}>
                     {place.name}
@@ -439,6 +423,7 @@ export default function TimelineScreen() {
       >
         {header}
 
+        <View style={[Page, styles.pageInset]}>
         <View style={styles.mapSection}>
           <Pressable onPress={() => setMapOpen((v) => !v)} style={styles.mapToggle}>
             <Ionicons name="map-outline" size={16} color={Colors.primary} />
@@ -494,7 +479,8 @@ export default function TimelineScreen() {
           ) : null}
         </View>
 
-        {renderSlots(false)}
+        </View>
+        <View style={Page}>{renderSlots(false)}</View>
       </ScrollView>
     </View>
   );
@@ -563,6 +549,8 @@ function FlightBanner({
 }
 
 const styles = StyleSheet.create({
+  pageInset: { paddingHorizontal: 16 },
+  pcTabs: { ...Page, paddingTop: 14 },
   screen: { flex: 1, backgroundColor: Colors.bg },
   notFound: {
     flex: 1,
@@ -572,104 +560,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   notFoundTitle: {
-    fontSize: 20,
-    fontWeight: "900",
+    fontSize: 22,
+    ...Display,
     color: Colors.textPrimary,
     marginBottom: 16,
   },
-  hero: {
-    backgroundColor: Colors.dark,
-    paddingHorizontal: 20,
-    paddingBottom: 22,
-  },
-  heroTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 18,
-  },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 8,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  editBtn: {
-    height: 32,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  editBtnText: { color: "white", fontWeight: "800", fontSize: 12 },
-  region: { color: Colors.primary, fontSize: 13, fontWeight: "900" },
-  heroTitle: { color: "white", fontSize: 30, fontWeight: "900", marginTop: 5 },
-  heroSub: {
-    color: "rgba(255,255,255,0.66)",
-    fontSize: 12,
-    fontWeight: "700",
-    marginTop: 6,
-  },
-  dayTabs: {
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-  },
-  dayTab: {
-    flex: 1,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dayTabActive: { backgroundColor: Colors.dark, borderColor: Colors.dark },
-  dayTabText: { fontSize: 13, fontWeight: "900", color: Colors.textSecond },
-  dayTabTextActive: { color: "white" },
-  modeRow: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 10,
-    gap: 10,
-  },
-  geoBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    alignSelf: "flex-start",
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    backgroundColor: Colors.card,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  geoBadgeText: { fontSize: 11, color: Colors.textSecond, fontWeight: "700" },
+  modeRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
+  geoBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingLeft: 4 },
+  geoBadgeText: { fontSize: 12, color: Colors.textSecond, fontWeight: "500" },
   modeToggle: {
     flexDirection: "row",
     gap: 8,
   },
-  modeChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  modeChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  modeChipText: { fontSize: 12, color: Colors.textSecond, fontWeight: "800" },
-  modeChipTextActive: { color: "white" },
+  modeChip: { flexDirection: "row", alignItems: "center", gap: 4, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: Colors.card },
+  modeChipActive: { backgroundColor: Colors.tint },
+  modeChipText: { fontSize: 12, color: Colors.textSecond, fontWeight: "600" },
+  modeChipTextActive: { color: Colors.primary },
   splitContainer: {
     flex: 1,
     flexDirection: "row",
@@ -680,16 +586,8 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderRightColor: Colors.border,
   },
-  subLabel: { fontSize: 12, fontWeight: "700", color: Colors.textThird, marginTop: 4 },
-  mapSection: {
-    marginHorizontal: 20,
-    marginBottom: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.card,
-    overflow: "hidden",
-  },
+  subLabel: { flexShrink: 1, fontSize: 13, color: Colors.textThird, marginLeft: 3 },
+  mapSection: { marginBottom: 14, borderRadius: 20, backgroundColor: Colors.card, overflow: "hidden" },
   mapToggle: {
     flexDirection: "row",
     alignItems: "center",
@@ -697,8 +595,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  mapToggleTitle: { fontSize: 14, fontWeight: "900", color: Colors.textPrimary, flexShrink: 1 },
-  mapToggleText: { fontSize: 12, fontWeight: "800", color: Colors.textSecond },
+  mapToggleTitle: { fontSize: 14, fontWeight: "700", color: Colors.textPrimary, flexShrink: 1 },
+  mapToggleText: { fontSize: 12, fontWeight: "600", color: Colors.textSecond },
   mapBox: { position: "relative", backgroundColor: Colors.bg },
   splitRight: {
     height: "100%",
@@ -715,12 +613,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
     backgroundColor: "rgba(0,0,0,0.7)",
-    borderRadius: 8,
+    borderRadius: 12,
   },
   mapOverlayBackText: {
     color: "white",
     fontSize: 12,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   mapOverlayExternal: {
     position: "absolute",
@@ -732,37 +630,25 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
     backgroundColor: "rgba(0,0,0,0.7)",
-    borderRadius: 8,
+    borderRadius: 12,
   },
   mapOverlayExternalText: {
     color: "white",
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "600",
   },
-  weatherBanner: {
-    marginHorizontal: 20,
-    marginTop: 4,
-    marginBottom: 8,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
+  weatherBanner: { marginHorizontal: 20, marginBottom: 10, flexDirection: "row", alignItems: "center", gap: 10 },
   weatherBannerEmoji: { fontSize: 22 },
-  weatherBannerTitle: { fontSize: 13, fontWeight: "900", color: Colors.textPrimary },
-  weatherBannerSub: { fontSize: 11, fontWeight: "700", color: Colors.textSecond, marginTop: 3 },
+  weatherBannerTitle: { fontSize: 13, fontWeight: "700", color: Colors.textPrimary },
+  weatherBannerSub: { fontSize: 12, fontWeight: "500", color: Colors.textSecond, marginTop: 3 },
   weatherBannerTag: {
-    fontSize: 10,
-    fontWeight: "900",
+    fontSize: 11,
+    fontWeight: "700",
     color: Colors.info,
-    backgroundColor: "#EAF3FF",
+    backgroundColor: Colors.tint,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 8,
     overflow: "hidden",
   },
   weatherBannerTagPast: {
@@ -777,15 +663,15 @@ const styles = StyleSheet.create({
     minWidth: 66,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
-    backgroundColor: "#FFF3EE",
+    borderRadius: 8,
+    backgroundColor: Colors.tint,
   },
   weatherBannerUpdateText: {
-    fontSize: 11,
-    fontWeight: "900",
+    fontSize: 12,
+    fontWeight: "700",
     color: Colors.primary,
   },
-  list: { paddingHorizontal: 20, paddingTop: 6 },
+  list: { paddingHorizontal: 16, paddingTop: 6 },
   listCompact: { paddingHorizontal: 14, paddingTop: 6 },
   empty: {
     padding: 30,
@@ -793,13 +679,8 @@ const styles = StyleSheet.create({
   },
   emptyText: { color: Colors.textThird, fontSize: 14 },
   itemRow: { flexDirection: "row", gap: 12 },
-  spine: { width: 46, alignItems: "center", paddingTop: 6 },
-  spineTime: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: Colors.textSecond,
-    marginBottom: 5,
-  },
+  spine: { width: 42, alignItems: "center", paddingTop: 12 },
+  spineTime: { fontSize: 13, fontWeight: "700", color: Colors.textPrimary, marginBottom: 5 },
   spineDot: {
     width: 13,
     height: 13,
@@ -814,39 +695,17 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.border,
     marginTop: 4,
   },
-  card: {
-    flex: 1,
-    backgroundColor: Colors.card,
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
-    borderWidth: 1,
-    borderColor: "transparent",
-  },
+  card: { flex: 1, backgroundColor: Colors.card, borderRadius: 18, padding: 14, marginBottom: 10, borderWidth: 1.5, borderColor: Colors.card },
   cardCompact: {
     padding: 10,
   },
   cardActive: {
     borderColor: Colors.primary,
-    backgroundColor: "#FFF7F3",
+    backgroundColor: Colors.tint,
   },
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    alignSelf: "flex-start",
-    borderRadius: 6,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    marginBottom: 8,
-  },
-  badgeText: { fontSize: 11, fontWeight: "800" },
-  placeName: { fontSize: 16, fontWeight: "800", color: Colors.textPrimary },
+  badge: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 4 },
+  badgeText: { fontSize: 13, fontWeight: "700" },
+  placeName: { fontSize: 16, fontWeight: "600", color: Colors.textPrimary },
   placeNameCompact: { fontSize: 14 },
   placeAddress: {
     fontSize: 12,
@@ -861,8 +720,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
     flexWrap: "wrap",
   },
-  metaRating: { fontSize: 11, color: Colors.warning, fontWeight: "800" },
-  metaDistance: { fontSize: 11, color: Colors.textThird },
+  metaRating: { fontSize: 12, color: Colors.warning, fontWeight: "600" },
+  metaDistance: { fontSize: 12, color: Colors.textThird },
   btnRow: {
     flexDirection: "row",
     gap: 8,
@@ -870,53 +729,49 @@ const styles = StyleSheet.create({
   },
   btnSecondary: {
     flex: 1,
-    height: 38,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.card,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: Colors.tint,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
   },
   btnSecondaryText: {
-    fontSize: 12,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "600",
     color: Colors.primary,
   },
   btnPrimary: {
     flex: 1.3,
-    height: 38,
-    borderRadius: 8,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: Colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
   },
-  btnPrimaryText: { fontSize: 12, fontWeight: "800", color: "white" },
+  btnPrimaryText: { fontSize: 14, fontWeight: "600", color: "white" },
   primaryBtn: {
     height: 46,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingHorizontal: 18,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  primaryBtnText: { color: "white", fontSize: 15, fontWeight: "900" },
+  primaryBtnText: { color: "white", fontSize: 15, fontWeight: "700" },
 });
 
 const bannerStyles = StyleSheet.create({
   row: {
-    marginHorizontal: 20,
+    marginHorizontal: 16,
     marginTop: 4,
     marginBottom: 12,
     padding: 12,
-    borderRadius: 10,
-    backgroundColor: "#FFF7F3",
-    borderWidth: 1,
-    borderColor: "#FFE0CF",
+    borderRadius: 16,
+    backgroundColor: Colors.tint,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
@@ -924,20 +779,20 @@ const bannerStyles = StyleSheet.create({
   iconWrap: {
     width: 32,
     height: 32,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: "white",
     alignItems: "center",
     justifyContent: "center",
   },
   title: {
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.primary,
   },
   sub: {
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.textSecond,
     marginTop: 3,
-    fontWeight: "700",
+    fontWeight: "500",
   },
 });

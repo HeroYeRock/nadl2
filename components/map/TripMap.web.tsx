@@ -57,7 +57,7 @@ export function TripMap({ places, pinColors }: Props) {
 const styles = StyleSheet.create({
   mapCard: {
     margin: 20,
-    borderRadius: 8,
+    borderRadius: 12,
     overflow: "hidden",
     backgroundColor: Colors.card,
     borderWidth: 1,
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   },
   routeRow: {
     minHeight: 46,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.bg,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -81,14 +81,14 @@ const styles = StyleSheet.create({
   pin: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
   pinText: {
     color: "white",
     fontSize: 12,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   placeTextWrap: {
     flex: 1,
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   placeName: {
     color: Colors.textPrimary,
     fontSize: 14,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   placeAddress: {
     color: Colors.textSecond,
@@ -113,6 +113,6 @@ const styles = StyleSheet.create({
   mapEmptyText: {
     color: Colors.textSecond,
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "600",
   },
 });

@@ -1,9 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Colors } from "@/constants/colors";
+import { Scene, sceneFor } from "@/components/ui/Scene";
+import { Colors, Display } from "@/constants/colors";
 import { durationLabelKo } from "@/services/dates";
 import { getInviteInfo, requestAccess, type InviteInfo } from "@/services/collab";
 import { useTripStore } from "@/stores/tripStore";
@@ -67,8 +67,8 @@ export default function JoinScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 40 }]}>
       <View style={styles.card}>
-        <View style={styles.icon}>
-          <Ionicons name="people-outline" size={28} color={Colors.primary} />
+        <View style={styles.art}>
+          <Scene kind={sceneFor(info?.destination)} height={150} />
         </View>
 
         {loading ? (
@@ -134,40 +134,35 @@ export default function JoinScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.bg, paddingHorizontal: 20 },
   card: {
+    width: "100%",
+    maxWidth: 440,
+    alignSelf: "center",
     backgroundColor: Colors.card,
-    borderRadius: 14,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: Colors.border,
     padding: 24,
     alignItems: "center",
     gap: 8,
   },
-  icon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#FFF3EE",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
-  },
-  kicker: { fontSize: 13, fontWeight: "800", color: Colors.primary },
-  title: { fontSize: 22, fontWeight: "900", color: Colors.textPrimary, textAlign: "center" },
+  art: { width: "100%", borderRadius: 16, overflow: "hidden", marginBottom: 10 },
+  kicker: { fontSize: 13, fontWeight: "600", color: Colors.primary },
+  title: { fontSize: 24, ...Display, color: Colors.textPrimary, textAlign: "center" },
   desc: { fontSize: 14, color: Colors.textSecond, textAlign: "center" },
   note: { fontSize: 13, color: Colors.textSecond, textAlign: "center", marginTop: 10, lineHeight: 19 },
   waiting: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12 },
-  waitingText: { fontSize: 14, fontWeight: "800", color: Colors.textPrimary },
+  waitingText: { fontSize: 14, fontWeight: "600", color: Colors.textPrimary },
   error: { fontSize: 13, color: Colors.error, marginTop: 8, textAlign: "center" },
   primaryBtn: {
     alignSelf: "stretch",
     height: 48,
-    borderRadius: 10,
+    borderRadius: 16,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 16,
   },
-  primaryText: { color: "white", fontSize: 15, fontWeight: "900" },
+  primaryText: { color: "white", fontSize: 15, fontWeight: "700" },
   secondaryBtn: { paddingVertical: 12, marginTop: 4 },
-  secondaryText: { color: Colors.textSecond, fontSize: 13, fontWeight: "700" },
+  secondaryText: { color: Colors.textSecond, fontSize: 13, fontWeight: "500" },
 });

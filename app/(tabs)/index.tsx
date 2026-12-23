@@ -1,54 +1,52 @@
-import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   Modal,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CourseCard, type Course } from "@/components/home/CourseCard";
-import { NewTripCard } from "@/components/home/NewTripCard";
 import { TripCard } from "@/components/home/TripCard";
-import { Colors } from "@/constants/colors";
+import { sceneFor } from "@/components/ui/Scene";
+import { TripHero } from "@/components/ui/TripHero";
+import { Colors, Display, Page } from "@/constants/colors";
 import { REGIONS } from "@/constants/regions";
 import { generateCourseTrip, type CourseProgress } from "@/services/aiCourse";
+import { daysInclusive, formatShortKo, ymdFromToday } from "@/services/dates";
+import { tripStatus } from "@/services/tripHelpers";
 import { useTripStore } from "@/stores/tripStore";
+import type { Trip } from "@/types/trip";
 
 // 지역별 3개씩. 도시·기간·테마를 다양하게 두고, 각 도시는 itineraryTemplates 의
 // 검증된 권역(day-area)을 따라 일자별로 다른 동선이 채워진다.
 const COURSES: Course[] = [
   // 일본
-  { id: "tokyo-classic", title: "도쿄 첫 여행 4박5일 핵심", region: "jp", destination: "도쿄", duration: 5, places: 16, theme: "sightseeing", icon: "camera-outline" },
-  { id: "osaka-food", title: "오사카 먹방 2박3일", region: "jp", destination: "오사카", duration: 3, places: 11, theme: "food", icon: "restaurant-outline" },
-  { id: "kyoto-zen", title: "교토 감성 사찰 2박3일", region: "jp", destination: "교토", duration: 3, places: 10, theme: "sightseeing", icon: "leaf-outline" },
+  { id: "tokyo-classic", title: "도쿄 첫 여행 4박5일 핵심", region: "jp", destination: "도쿄", duration: 5, places: 16, theme: "sightseeing" },
+  { id: "osaka-food", title: "오사카 먹방 2박3일", region: "jp", destination: "오사카", duration: 3, places: 11, theme: "food" },
+  { id: "kyoto-zen", title: "교토 감성 사찰 2박3일", region: "jp", destination: "교토", duration: 3, places: 10, theme: "sightseeing" },
   // 한국
-  { id: "seoul-core", title: "서울 핵심 2박3일", region: "kr", destination: "서울", duration: 3, places: 11, theme: "sightseeing", icon: "business-outline" },
-  { id: "busan-sea", title: "부산 바다 1박2일", region: "kr", destination: "부산", duration: 2, places: 7, theme: "activity", icon: "boat-outline" },
-  { id: "jeju-drive", title: "제주 렌터카 3박4일", region: "kr", destination: "제주", duration: 4, places: 13, theme: "nature", icon: "leaf-outline" },
+  { id: "seoul-core", title: "서울 핵심 2박3일", region: "kr", destination: "서울", duration: 3, places: 11, theme: "sightseeing" },
+  { id: "busan-sea", title: "부산 바다 1박2일", region: "kr", destination: "부산", duration: 2, places: 7, theme: "activity" },
+  { id: "jeju-drive", title: "제주 렌터카 3박4일", region: "kr", destination: "제주", duration: 4, places: 13, theme: "nature" },
   // 대만
-  { id: "taipei-foodie", title: "타이베이 미식·야시장 3박4일", region: "tw", destination: "타이베이", duration: 4, places: 13, theme: "food", icon: "moon-outline" },
-  { id: "taichung-chill", title: "타이중 감성 2박3일", region: "tw", destination: "타이중", duration: 3, places: 10, theme: "sightseeing", icon: "color-palette-outline" },
-  { id: "kaohsiung-port", title: "가오슝 항구 1박2일", region: "tw", destination: "가오슝", duration: 2, places: 7, theme: "activity", icon: "boat-outline" },
+  { id: "taipei-foodie", title: "타이베이 미식·야시장 3박4일", region: "tw", destination: "타이베이", duration: 4, places: 13, theme: "food" },
+  { id: "taichung-chill", title: "타이중 감성 2박3일", region: "tw", destination: "타이중", duration: 3, places: 10, theme: "sightseeing" },
+  { id: "kaohsiung-port", title: "가오슝 항구 1박2일", region: "tw", destination: "가오슝", duration: 2, places: 7, theme: "activity" },
   // 미국
-  { id: "nyc-core", title: "뉴욕 4박5일 핵심", region: "us", destination: "뉴욕", duration: 5, places: 16, theme: "sightseeing", icon: "business-outline" },
-  { id: "la-vibes", title: "LA 자유 3박4일", region: "us", destination: "LA", duration: 4, places: 13, theme: "activity", icon: "sunny-outline" },
-  { id: "sf-classic", title: "샌프란시스코 2박3일", region: "us", destination: "샌프란시스코", duration: 3, places: 10, theme: "sightseeing", icon: "earth-outline" },
+  { id: "nyc-core", title: "뉴욕 4박5일 핵심", region: "us", destination: "뉴욕", duration: 5, places: 16, theme: "sightseeing" },
+  { id: "la-vibes", title: "LA 자유 3박4일", region: "us", destination: "LA", duration: 4, places: 13, theme: "activity" },
+  { id: "sf-classic", title: "샌프란시스코 2박3일", region: "us", destination: "샌프란시스코", duration: 3, places: 10, theme: "sightseeing" },
   // 중국
-  { id: "shanghai-modern", title: "상하이 3박4일", region: "cn", destination: "상하이", duration: 4, places: 13, theme: "sightseeing", icon: "business-outline" },
-  { id: "beijing-history", title: "베이징 역사탐방 3박4일", region: "cn", destination: "베이징", duration: 4, places: 13, theme: "sightseeing", icon: "library-outline" },
-  { id: "chengdu-panda", title: "청두 판다·미식 3박4일", region: "cn", destination: "청두", duration: 4, places: 13, theme: "food", icon: "paw-outline" },
+  { id: "shanghai-modern", title: "상하이 3박4일", region: "cn", destination: "상하이", duration: 4, places: 13, theme: "sightseeing" },
+  { id: "beijing-history", title: "베이징 역사탐방 3박4일", region: "cn", destination: "베이징", duration: 4, places: 13, theme: "sightseeing" },
+  { id: "chengdu-panda", title: "청두 판다·미식 3박4일", region: "cn", destination: "청두", duration: 4, places: 13, theme: "food" },
 ];
 
 export default function HomeScreen() {
-  const insets = useSafeAreaInsets();
   const trips = useTripStore((state) => state.trips);
   const [region, setRegion] = useState("all");
   const [progress, setProgress] = useState<(CourseProgress & { course: Course }) | null>(null);
@@ -75,80 +73,99 @@ export default function HomeScreen() {
     }
   }
 
+  const today = ymdFromToday();
+  const endOf = (t: Trip) => t.days[t.days.length - 1]?.date ?? "";
+  // 진행 중이거나 가장 먼저 떠날 여행
+  const next = [...trips]
+    .filter((t) => endOf(t) >= today)
+    .sort((a, b) => (a.days[0]?.date ?? "").localeCompare(b.days[0]?.date ?? ""))[0];
+  const others = trips.filter((t) => t !== next).slice(0, 6);
+  const startDate = next?.days[0]?.date;
+  const started = !!startDate && startDate <= today;
+  const heroDay = next ? (started ? next.days.find((d) => d.date === today) : next.days[0]) : undefined;
+  const firstSlot = heroDay?.slots.find((s) => s.place);
+
   return (
     <View style={styles.screen}>
-      <StatusBar barStyle="light-content" />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
-        <View style={[styles.header, { paddingTop: insets.top + 18 }]}>
-          <View style={styles.brandRow}>
-            <View>
-              <Text style={styles.brand}>Nadl2</Text>
-              <Text style={styles.tagline}>해외도 나들이처럼 쉽게</Text>
-            </View>
-            <Pressable style={styles.iconButton}>
-              <Ionicons name="notifications-outline" size={20} color="white" />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+        {next ? (
+          <TripHero
+            scene={sceneFor(next.destination, next.region, next.transport)}
+            height={268}
+            large
+            kicker={started ? "여행 중이에요" : `${daysInclusive(today, startDate!) - 1}일 뒤 출발`}
+            title={next.title}
+            sub={`${formatShortKo(startDate!)}${next.duration > 1 ? ` ~ ${formatShortKo(endOf(next))}` : ""}`}
+          >
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({ pathname: firstSlot ? "/trip/[id]/timeline" : "/trip/[id]", params: { id: next.id } })
+              }
+              style={styles.nextCard}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.nextTime}>
+                  {firstSlot ? `${started ? "오늘" : "첫"} 일정 ${firstSlot.time}` : tripStatus(next).label}
+                </Text>
+                <Text style={styles.nextPlace} numberOfLines={1}>
+                  {firstSlot?.place?.name ?? "갈 곳을 골라 보세요"}
+                </Text>
+              </View>
+              <View style={styles.pill}>
+                <Text style={styles.pillText}>{firstSlot ? "일정 보기" : "일정 짜기"}</Text>
+              </View>
             </Pressable>
-          </View>
+          </TripHero>
+        ) : (
+          <TripHero scene="sea" height={268} large title="어디로 나들이 갈까요?" sub="갈 곳만 고르면 빈 시간은 AI가 채워요">
+            <Pressable accessibilityRole="button" onPress={() => router.push("/trip/new")} style={styles.nextCard}>
+              <Text style={[styles.nextPlace, { flex: 1 }]}>새 여행을 시작해 보세요</Text>
+              <View style={styles.pill}>
+                <Text style={styles.pillText}>만들기</Text>
+              </View>
+            </Pressable>
+          </TripHero>
+        )}
 
-          <View style={styles.searchBox}>
-            <Ionicons name="search" size={18} color={Colors.textThird} />
-            <TextInput
-              placeholder="도시, 맛집, 관광지를 찾아보세요"
-              placeholderTextColor={Colors.textThird}
-              style={styles.searchInput}
-            />
-          </View>
-        </View>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.regionList}>
-          {REGIONS.map((item) => {
-            const isActive = region === item.id;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => setRegion(item.id)}
-                style={[styles.regionChip, isActive && styles.regionChipActive]}
-              >
-                <Text style={[styles.regionText, isActive && styles.regionTextActive]}>{item.label}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <NewTripCard onPress={() => router.push("/trip/new")} />
-
-        {trips.length ? (
-          <View style={styles.section}>
+        {others.length ? (
+          <View style={[Page, styles.section]}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>최근 여행</Text>
-              <Pressable onPress={() => router.push("/trips")}>
+              <Text style={styles.sectionTitle}>다른 여행</Text>
+              <Pressable onPress={() => router.push("/trips")} hitSlop={12}>
                 <Text style={styles.more}>전체보기</Text>
               </Pressable>
             </View>
-            <FlatList
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              data={trips.slice(0, 5)}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.tripList}
-              renderItem={({ item }) => <TripCard trip={item} onPress={() => router.push(`/trip/${item.id}`)} />}
-            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tripList}>
+              {others.map((item) => (
+                <TripCard key={item.id} trip={item} onPress={() => router.push(`/trip/${item.id}`)} />
+              ))}
+            </ScrollView>
           </View>
         ) : null}
 
-        <View style={styles.section}>
+        <View style={[Page, styles.section]}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>AI 추천 코스</Text>
-            <Text style={styles.sectionHint}>탭하면 자동 생성</Text>
+            <Text style={styles.sectionHint}>누르면 일정이 만들어져요</Text>
           </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.regionList}>
+            {REGIONS.map((item) => {
+              const isActive = region === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() => setRegion(item.id)}
+                  style={[styles.regionChip, isActive && styles.regionChipActive]}
+                >
+                  <Text style={[styles.regionText, isActive && styles.regionTextActive]}>{item.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
           <View style={styles.courseGrid}>
             {filteredCourses.map((course) => (
-              <CourseCard
-                key={course.id}
-                course={course}
-                variant="grid"
-                onPress={() => handleCourseSelect(course)}
-              />
+              <CourseCard key={course.id} course={course} onPress={() => handleCourseSelect(course)} />
             ))}
           </View>
         </View>
@@ -178,7 +195,7 @@ function GenerateProgressModal({
             <View style={[modalStyles.barFill, { width: `${pct}%` }]} />
           </View>
           <Text style={modalStyles.counter}>
-            {progress?.filled ?? 0}/{progress?.total ?? 0} 슬롯
+            {progress?.total ?? 0}칸 중 {progress?.filled ?? 0}칸
           </Text>
         </View>
       </View>
@@ -187,91 +204,21 @@ function GenerateProgressModal({
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: Colors.bg,
-  },
-  header: {
-    backgroundColor: Colors.dark,
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-  },
-  brandRow: {
+  screen: { flex: 1, backgroundColor: Colors.bg },
+  nextCard: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-  },
-  brand: {
-    color: "white",
-    fontSize: 34,
-    fontWeight: "900",
-    letterSpacing: 0,
-  },
-  tagline: {
-    color: "rgba(255,255,255,0.72)",
-    fontSize: 13,
-    marginTop: 2,
-  },
-  iconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.12)",
-  },
-  searchBox: {
-    height: 46,
-    borderRadius: 8,
-    backgroundColor: "white",
-    marginTop: 18,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: Colors.textPrimary,
-  },
-  regionList: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    gap: 8,
-  },
-  regionChip: {
-    height: 34,
-    borderRadius: 8,
-    paddingHorizontal: 14,
+    gap: 12,
+    padding: 14,
+    paddingLeft: 18,
+    borderRadius: 24,
     backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: "center",
-    justifyContent: "center",
   },
-  regionChipActive: {
-    backgroundColor: Colors.dark,
-    borderColor: Colors.dark,
-  },
-  regionText: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: Colors.textSecond,
-  },
-  regionTextActive: {
-    color: "white",
-  },
-  section: {
-    marginTop: 24,
-  },
-  courseGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    rowGap: 10,
-  },
+  nextTime: { fontSize: 13, color: Colors.textSecond },
+  nextPlace: { fontSize: 16, fontWeight: "700", color: Colors.textPrimary, marginTop: 2 },
+  pill: { height: 44, borderRadius: 22, paddingHorizontal: 18, backgroundColor: Colors.primary, justifyContent: "center" },
+  pillText: { color: "white", fontSize: 14, fontWeight: "700" },
+  section: { marginTop: 28 },
   sectionHeader: {
     paddingHorizontal: 20,
     marginBottom: 12,
@@ -279,25 +226,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: Colors.textPrimary,
+  sectionTitle: { ...Display, fontSize: 22, color: Colors.textPrimary },
+  sectionHint: { fontSize: 13, color: Colors.textThird },
+  more: { fontSize: 14, fontWeight: "600", color: Colors.primary },
+  tripList: { paddingHorizontal: 16, gap: 10 },
+  regionList: { paddingHorizontal: 16, gap: 8, marginBottom: 14 },
+  regionChip: {
+    height: 38,
+    borderRadius: 19,
+    paddingHorizontal: 16,
+    backgroundColor: Colors.card,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  sectionHint: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: Colors.textThird,
-  },
-  more: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: Colors.primary,
-  },
-  tripList: {
-    paddingLeft: 20,
-    paddingRight: 8,
-  },
+  regionChipActive: { backgroundColor: Colors.primary },
+  regionText: { fontSize: 14, fontWeight: "500", color: Colors.textSecond },
+  regionTextActive: { color: "white", fontWeight: "700" },
+  courseGrid: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 16, gap: 10 },
 });
 
 const modalStyles = StyleSheet.create({
@@ -312,18 +257,18 @@ const modalStyles = StyleSheet.create({
     width: "100%",
     maxWidth: 360,
     backgroundColor: Colors.card,
-    borderRadius: 14,
+    borderRadius: 20,
     padding: 24,
     alignItems: "center",
     gap: 10,
-    shadowColor: "#000",
+    shadowColor: Colors.dark,
     shadowOpacity: 0.2,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 4 },
   },
   title: {
     fontSize: 17,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.textPrimary,
     marginTop: 6,
     textAlign: "center",
@@ -349,6 +294,6 @@ const modalStyles = StyleSheet.create({
   counter: {
     fontSize: 12,
     color: Colors.textThird,
-    fontWeight: "800",
+    fontWeight: "600",
   },
 });

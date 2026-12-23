@@ -2,7 +2,7 @@ import BottomSheet, { BottomSheetBackdrop, BottomSheetView } from "@gorhom/botto
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { Colors } from "@/constants/colors";
+import { Colors, Display } from "@/constants/colors";
 import { SLOT_MAP } from "@/constants/timeSlots";
 import { placeMapsUrl } from "@/services/maps";
 import type { AIRecommendation, Place } from "@/types/trip";
@@ -133,19 +133,19 @@ const styles = StyleSheet.create({
   },
   kicker: {
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "600",
     color: Colors.primary,
     marginBottom: 3,
   },
   title: {
-    fontSize: 20,
-    fontWeight: "900",
+    fontSize: 22,
+    ...Display,
     color: Colors.textPrimary,
   },
   closeButton: {
     width: 34,
     height: 34,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.bg,
     alignItems: "center",
     justifyContent: "center",
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   placeCard: {
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: 8,
+    borderRadius: 12,
     padding: 12,
     flexDirection: "row",
     alignItems: "center",
@@ -192,8 +192,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   mapLink: {
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 12,
+    fontWeight: "600",
     color: Colors.info,
     marginTop: 4,
   },
@@ -202,20 +202,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 3,
     backgroundColor: Colors.primary,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
   addText: {
     color: "white",
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   placeIcon: {
     width: 36,
     height: 36,
-    borderRadius: 8,
-    backgroundColor: "#FFF3EE",
+    borderRadius: 12,
+    backgroundColor: Colors.tint,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   },
   placeName: {
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "600",
     color: Colors.textPrimary,
   },
   placeMeta: {

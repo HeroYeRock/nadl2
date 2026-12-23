@@ -148,18 +148,18 @@ const styles = StyleSheet.create({
   navBtn: {
     width: 34,
     height: 34,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.bg,
     alignItems: "center",
     justifyContent: "center",
   },
-  monthLabel: { fontSize: 16, fontWeight: "900", color: Colors.textPrimary },
+  monthLabel: { fontSize: 16, fontWeight: "700", color: Colors.textPrimary },
   weekRow: { flexDirection: "row", marginBottom: 4 },
   weekday: {
     width: `${100 / 7}%`,
     textAlign: "center",
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "600",
     color: Colors.textSecond,
   },
   grid: { flexDirection: "row", flexWrap: "wrap" },
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   // 기간 사이를 잇는 옅은 배경 (시작/끝 셀은 한쪽만 채워 둥근 끝 모양을 만든다)
   rangeFill: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "#FFE6DA",
+    backgroundColor: Colors.tint,
   },
   rangeHalfRight: { left: "50%" }, // 시작 셀: 오른쪽 절반만 채워 끝쪽으로 이어짐
   rangeHalfLeft: { right: "50%" }, // 끝 셀: 왼쪽 절반만 채워 시작쪽에서 이어짐
@@ -185,9 +185,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dayEndpoint: { backgroundColor: Colors.primary },
-  dayText: { fontSize: 14, fontWeight: "700", color: Colors.textPrimary },
-  dayEndpointText: { color: "white", fontWeight: "900" },
-  todayText: { color: Colors.primary, fontWeight: "900" },
-  sun: { color: "#FF3B30" },
-  sat: { color: "#0A84FF" },
+  dayText: { fontSize: 14, fontWeight: "500", color: Colors.textPrimary },
+  dayEndpointText: { color: "white", fontWeight: "700" },
+  todayText: { color: Colors.primary, fontWeight: "700" },
+  sun: { color: Colors.error },
+  sat: { color: Colors.primary },
 });

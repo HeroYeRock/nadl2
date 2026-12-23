@@ -11,21 +11,23 @@ import { CollabSheet } from "@/components/trip/CollabSheet";
 import { FlightTimeSheet } from "@/components/trip/FlightTimeSheet";
 import { AddPlaceInline } from "@/components/trip/AddPlaceInline";
 import { TimelineItem } from "@/components/trip/TimelineItem";
-import { Colors } from "@/constants/colors";
+import { DayTabs } from "@/components/ui/DayTabs";
+import { sceneFor } from "@/components/ui/Scene";
+import { RoundButton, TripHero } from "@/components/ui/TripHero";
+import { Colors, Display, Page } from "@/constants/colors";
 import { REGION_MAP } from "@/constants/regions";
 import { useAIRecommend } from "@/hooks/useAIRecommend";
 import { useTrip } from "@/hooks/useTrip";
 import { useTripWeather } from "@/hooks/useTripWeather";
-import { getTerminalInfo } from "@/services/airports";
 import { daysInclusive, durationLabelKo, formatShortKo } from "@/services/dates";
 import { naverPlaceUrl, usesNaverMap } from "@/services/maps";
 import { buildScheduleText, createShareUrl } from "@/services/share";
-import { droppedDaysWithPlaces, isSlotInFlightWindow, resizeTripDays } from "@/services/tripHelpers";
+import { droppedDaysWithPlaces, isSlotInFlightWindow, resizeTripDays, tripStatus } from "@/services/tripHelpers";
 import { describeWeather, isForecastAvailable, weatherDetailLine, weatherSourceLabel } from "@/services/weather";
 import type { Place, SlotId, SlotItem } from "@/types/trip";
 import { useTripStore } from "@/stores/tripStore";
 
-const PIN_COLORS = ["#FF3B30", "#0A84FF", "#30D158", "#FF9500", "#5E5CE6", "#AF52DE"];
+const PIN_COLORS = ["#C93A2B", "#1277B8", "#1F7D50", "#B45F06", "#5553B5", "#B8326F"];
 
 function mapsUrl(places: Place[], region?: string) {
   if (!places.length) {
@@ -65,7 +67,7 @@ export default function TripDetailScreen() {
   const [flightOpen, setFlightOpen] = useState(false);
   const [pendingStart, setPendingStart] = useState<string>();
   const [pendingEnd, setPendingEnd] = useState<string>();
-  const { trip, stats, removePlace, deleteSlot, setSlotTime, updateTrip } = useTrip(id);
+  const { trip, removePlace, deleteSlot, setSlotTime, updateTrip } = useTrip(id);
   const ai = useAIRecommend(trip);
   const { refresh: refreshWeather } = useTripWeather(trip);
   const [weatherUpdating, setWeatherUpdating] = useState(false);
@@ -83,6 +85,7 @@ export default function TripDetailScreen() {
   // 기간을 줄이면 활성 day 가 사라질 수 있으니, 없으면 첫 날로 폴백.
   const dayPlan = trip?.days.find((day) => day.day === activeDay) ?? trip?.days[0];
   const places = useMemo(() => dayPlan?.slots.map((slot) => slot.place).filter(Boolean) as Place[] ?? [], [dayPlan]);
+  const [listOpen, setListOpen] = useState(false);
   const region = trip ? REGION_MAP[trip.region] : undefined;
   const sortedDays = useMemo(() => (trip ? [...trip.days].sort((a, b) => a.day - b.day) : []), [trip]);
   const startDate = sortedDays[0]?.date;
@@ -103,6 +106,8 @@ export default function TripDetailScreen() {
       </View>
     );
   }
+
+  const status = tripStatus(trip);
 
   async function saveImage() {
     if (Platform.OS === "web") {
@@ -225,140 +230,91 @@ export default function TripDetailScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 30 }}>
-        <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-          <View style={styles.heroTop}>
-            <Pressable onPress={() => router.back()} style={styles.backButton}>
-              <Ionicons name="chevron-back" size={22} color="white" />
+        <TripHero
+          scene={sceneFor(trip.destination, trip.region, trip.transport)}
+          title={trip.title}
+          sub={`${region?.label ?? "여행"}, ${durationLabelKo(trip.duration)}`}
+          onBack={() => router.back()}
+          actions={
+            <>
+              <RoundButton icon="people-outline" label="함께 편집" onPress={() => setCollabOpen(true)} />
+              <RoundButton icon="share-outline" label="공유" onPress={shareTrip} />
+            </>
+          }
+        >
+          <View style={styles.infoCard}>
+            <Pressable onPress={openDatePicker} accessibilityRole="button" style={styles.infoRow}>
+              <Ionicons name="calendar-outline" size={17} color={Colors.primary} />
+              <Text style={styles.infoText}>
+                {startDate ? formatShortKo(startDate) : "날짜 미정"}
+                {trip.duration > 1 && endDate ? ` ~ ${formatShortKo(endDate)}` : ""}
+              </Text>
+              <Text style={styles.infoEdit}>변경</Text>
             </Pressable>
-            <View style={styles.heroActions}>
-              <Pressable
-                onPress={() => setCollabOpen(true)}
-                style={styles.backButton}
-                accessibilityLabel="함께 편집"
-              >
-                <Ionicons name="people-outline" size={20} color="white" />
-              </Pressable>
-              <Pressable onPress={shareTrip} style={styles.backButton} accessibilityLabel="공유">
-                <Ionicons name="share-outline" size={20} color="white" />
-              </Pressable>
-            </View>
+            <Pressable onPress={() => setFlightOpen(true)} accessibilityRole="button" style={styles.infoRow}>
+              <Ionicons
+                name={trip.transport === "ferry" ? "boat-outline" : "airplane-outline"}
+                size={17}
+                color={Colors.primary}
+              />
+              <Text style={styles.infoText}>
+                {trip.arrivalTime || trip.departureTime
+                  ? `${trip.arrivalTime ?? "--"} 도착, ${trip.departureTime ?? "--"} 출발`
+                  : "비행기·배 시간 넣기"}
+              </Text>
+              <Text style={styles.infoEdit}>변경</Text>
+            </Pressable>
           </View>
-          <Text style={styles.region}>{region?.label ?? "여행"} · {trip.duration}일</Text>
-          <View style={styles.titleRow}>
-            <Text style={styles.heroTitle}>{trip.title}</Text>
-            {stats.filledSlots === stats.totalSlots && stats.totalSlots > 0 ? (
-              <Pressable
-                onPress={() =>
-                  router.push({ pathname: "/trip/[id]/timeline", params: { id: trip.id } })
-                }
-                style={styles.viewTimelineBtn}
-              >
-                <Ionicons name="calendar-outline" size={14} color="white" />
-                <Text style={styles.viewTimelineText}>일정 보기</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <Pressable onPress={openDatePicker} style={styles.dateRow}>
-            <Ionicons name="calendar-outline" size={14} color="white" />
-            <Text style={styles.dateRowText}>
-              {startDate ? formatShortKo(startDate) : "날짜 미정"}
-              {trip.duration > 1 && endDate ? ` ~ ${formatShortKo(endDate)}` : ""}
-            </Text>
-            <Ionicons name="pencil" size={12} color="rgba(255,255,255,0.7)" />
-          </Pressable>
-          <Pressable onPress={() => setFlightOpen(true)} style={styles.dateRow}>
-            <Ionicons name={trip.transport === "ferry" ? "boat-outline" : "airplane-outline"} size={14} color="white" />
-            <Text style={styles.dateRowText}>
-              {trip.arrivalTime || trip.departureTime
-                ? `${trip.arrivalTime ?? "--"} 도착 / ${trip.departureTime ?? "--"} 출발 (${getTerminalInfo(trip.destination, trip.transport).label})`
-                : "교통편 시간 추가 (비행기·배)"}
-            </Text>
-            <Ionicons name="pencil" size={12} color="rgba(255,255,255,0.7)" />
-          </Pressable>
+        </TripHero>
 
-          <View style={styles.progressLine}>
-            <View style={[styles.progressFill, { width: `${stats.progress * 100}%` }]} />
-          </View>
-          <Text style={styles.progressText}>
-            {stats.filledSlots}/{stats.totalSlots}개 슬롯 완료
-          </Text>
+        <View style={Page}>
+        <View style={styles.statusRow}>
+          <Text style={[styles.statusText, status.done && { color: Colors.success }]}>{status.label}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: "/trip/[id]/timeline", params: { id: trip.id } })}
+            style={styles.viewTimelineBtn}
+          >
+            <Text style={styles.viewTimelineText}>일정 보기</Text>
+          </Pressable>
         </View>
 
-        <View style={styles.dayTabs}>
-          {trip.days.map((day) => {
-            const active = activeDay === day.day;
-            return (
-              <Pressable key={day.day} onPress={() => setActiveDay(day.day)} style={[styles.dayTab, active && styles.dayTabActive]}>
-                <Text style={[styles.dayTabText, active && styles.dayTabTextActive]}>{day.day}일차</Text>
-                {day.date ? (
-                  <Text style={[styles.dayTabDate, active && styles.dayTabDateActive]}>
-                    {formatShortKo(day.date)}
-                    {day.weather ? ` ${describeWeather(day.weather.code).emoji}` : ""}
-                  </Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
+        <DayTabs days={trip.days} active={activeDay} onChange={setActiveDay} />
 
         {dayPlan.weather ? (
           <View style={styles.weatherBar}>
-            <Text style={styles.weatherEmoji}>{describeWeather(dayPlan.weather.code).emoji}</Text>
-            <View style={styles.weatherInfo}>
-              <Text style={styles.weatherText}>
-                {describeWeather(dayPlan.weather.code).label} · 최고 {dayPlan.weather.tempMax}° / 최저{" "}
-                {dayPlan.weather.tempMin}°
-              </Text>
-              {weatherDetailLine(dayPlan.weather, dayPlan.date) ? (
-                <Text style={styles.weatherSub}>{weatherDetailLine(dayPlan.weather, dayPlan.date)}</Text>
-              ) : null}
-            </View>
+            <Text style={styles.weatherText}>
+              {describeWeather(dayPlan.weather.code).label}, 최고 {dayPlan.weather.tempMax}° 최저{" "}
+              {dayPlan.weather.tempMin}°
+              {weatherDetailLine(dayPlan.weather, dayPlan.date)
+                ? ` · ${weatherDetailLine(dayPlan.weather, dayPlan.date)}`
+                : ""}
+            </Text>
             {dayPlan.weather.isClimate && isForecastAvailable(dayPlan.date) ? (
-              <Pressable onPress={updateWeather} disabled={weatherUpdating} style={styles.weatherUpdateBtn}>
+              <Pressable onPress={updateWeather} disabled={weatherUpdating} hitSlop={10}>
                 {weatherUpdating ? (
                   <ActivityIndicator size="small" color={Colors.primary} />
                 ) : (
-                  <>
-                    <Ionicons name="refresh" size={12} color={Colors.primary} />
-                    <Text style={styles.weatherUpdateText}>업데이트</Text>
-                  </>
+                  <Text style={styles.infoEdit}>예보로 바꾸기</Text>
                 )}
               </Pressable>
             ) : (
-              <Text
-                style={[
-                  styles.weatherTag,
-                  (dayPlan.weather.isHistorical || dayPlan.weather.isClimate) && styles.weatherTagPast,
-                ]}
-              >
-                {weatherSourceLabel(dayPlan.weather)}
-              </Text>
+              <Text style={styles.weatherTag}>{weatherSourceLabel(dayPlan.weather)}</Text>
             )}
           </View>
         ) : null}
 
-        <TripMap places={places} pinColors={PIN_COLORS} />
-
         <View style={styles.actions}>
           <Pressable
             onPress={() => (addOpen ? setAddOpen(false) : openAddPanel())}
-            style={[styles.actionButton, addOpen && styles.actionButtonActive]}
+            style={[styles.actionButton, styles.actionMain]}
           >
-            <Ionicons
-              name={addOpen ? "remove" : "add"}
-              size={18}
-              color={addOpen ? "white" : Colors.primary}
-            />
-            <Text style={[styles.actionText, addOpen && styles.actionTextActive]}>
-              {addOpen ? "닫기" : "장소 추가"}
-            </Text>
+            <Text style={[styles.actionText, styles.actionTextMain]}>{addOpen ? "닫기" : "장소 추가"}</Text>
           </Pressable>
           <Pressable onPress={() => ai.run()} style={styles.actionButton}>
-            <Ionicons name="sparkles-outline" size={18} color={Colors.primary} />
             <Text style={styles.actionText}>빈 시간 추천</Text>
           </Pressable>
           <Pressable onPress={() => Linking.openURL(mapsUrl(places, trip.region))} style={styles.actionButton}>
-            <Ionicons name="navigate-outline" size={18} color={Colors.primary} />
             <Text style={styles.actionText}>{usesNaverMap(trip.region) ? "네이버지도" : "구글맵"}</Text>
           </Pressable>
         </View>
@@ -377,12 +333,20 @@ export default function TripDetailScreen() {
 
         <View ref={timelineRef} collapsable={false} style={styles.timelineWrap}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{activeDay}일차 타임라인</Text>
-            <Pressable onPress={saveImage} style={styles.imageButton}>
-              <Ionicons name="image-outline" size={16} color={Colors.primary} />
+            <Text style={styles.sectionTitle}>{activeDay}일차 일정</Text>
+            <View style={{ flex: 1 }} />
+            <Pressable onPress={() => setListOpen((v) => !v)} hitSlop={8}>
+              <Text style={styles.imageButtonText}>{listOpen ? "장소 목록 닫기" : "장소 목록"}</Text>
+            </Pressable>
+            <Pressable onPress={saveImage} hitSlop={8}>
               <Text style={styles.imageButtonText}>이미지 저장</Text>
             </Pressable>
           </View>
+          {listOpen ? (
+            <View style={styles.placeList}>
+              <TripMap places={places} pinColors={PIN_COLORS} />
+            </View>
+          ) : null}
           {dayPlan.slots.map((slot, index) => {
             const inWindow = isSlotInFlightWindow(trip, activeDay, slot);
             const reason = !inWindow
@@ -431,6 +395,7 @@ export default function TripDetailScreen() {
               </Text>
             </Pressable>
           ) : null}
+        </View>
         </View>
       </ScrollView>
 
@@ -494,6 +459,21 @@ export default function TripDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  infoCard: { borderRadius: 20, backgroundColor: Colors.card, paddingHorizontal: 16, paddingVertical: 4 },
+  infoRow: { minHeight: 42, flexDirection: "row", alignItems: "center", gap: 9 },
+  infoText: { flex: 1, fontSize: 14, fontWeight: "600", color: Colors.textPrimary },
+  infoEdit: { fontSize: 13, fontWeight: "600", color: Colors.primary },
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  statusText: { fontSize: 14, fontWeight: "700", color: Colors.textSecond },
+  actionMain: { backgroundColor: Colors.primary },
+  actionTextMain: { color: "white" },
+  placeList: { marginHorizontal: -20 },
   inlinePanel: {
     marginHorizontal: 0,
     marginLeft: 58,
@@ -509,12 +489,12 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 8,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderStyle: "dashed",
     borderColor: Colors.border,
   },
-  restoreText: { fontSize: 12, fontWeight: "800", color: Colors.textSecond },
+  restoreText: { fontSize: 12, fontWeight: "600", color: Colors.textSecond },
   screen: {
     flex: 1,
     backgroundColor: Colors.bg,
@@ -527,99 +507,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   notFoundTitle: {
-    fontSize: 20,
-    fontWeight: "900",
+    fontSize: 22,
+    ...Display,
     color: Colors.textPrimary,
     marginBottom: 16,
   },
-  hero: {
-    backgroundColor: Colors.dark,
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-  },
-  heroActions: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  heroTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 18,
-  },
-  backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 8,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  region: {
-    color: Colors.primary,
-    fontSize: 13,
-    fontWeight: "900",
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    marginTop: 5,
-  },
-  heroTitle: {
-    color: "white",
-    fontSize: 30,
-    fontWeight: "900",
-    flexShrink: 1,
-  },
-  viewTimelineBtn: {
-    height: 34,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    backgroundColor: Colors.primary,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  viewTimelineText: {
-    color: "white",
-    fontWeight: "900",
-    fontSize: 13,
-  },
-  progressLine: {
-    height: 4,
-    backgroundColor: "rgba(255,255,255,0.16)",
-    borderRadius: 2,
-    marginTop: 18,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: Colors.primary,
-  },
-  progressText: {
-    color: "rgba(255,255,255,0.66)",
-    fontSize: 12,
-    fontWeight: "700",
-    marginTop: 8,
-  },
-  dateRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    marginTop: 14,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.12)",
-  },
-  dateRowText: {
-    color: "white",
-    fontSize: 13,
-    fontWeight: "800",
-  },
+  viewTimelineBtn: { height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.tint, justifyContent: "center" },
+  viewTimelineText: { color: Colors.primary, fontWeight: "700", fontSize: 14 },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
@@ -627,8 +521,8 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: Colors.bg,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     padding: 20,
   },
   modalHeader: {
@@ -638,13 +532,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   modalTitle: {
-    fontSize: 18,
-    fontWeight: "900",
+    fontSize: 20,
+    ...Display,
     color: Colors.textPrimary,
   },
   modalSubtitle: {
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "500",
     color: Colors.primary,
     marginTop: 4,
   },
@@ -656,153 +550,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  dayTabs: {
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-  },
-  dayTab: {
-    flex: 1,
-    paddingVertical: 7,
-    minHeight: 36,
-    borderRadius: 8,
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
-  },
-  dayTabActive: {
-    backgroundColor: Colors.dark,
-    borderColor: Colors.dark,
-  },
-  dayTabText: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: Colors.textSecond,
-  },
-  dayTabTextActive: {
-    color: "white",
-  },
-  dayTabDate: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: Colors.textThird,
-  },
-  dayTabDateActive: {
-    color: "rgba(255,255,255,0.75)",
-  },
-  weatherBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginHorizontal: 20,
-    marginTop: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  weatherEmoji: { fontSize: 22 },
-  weatherInfo: { flex: 1 },
-  weatherText: { fontSize: 13, fontWeight: "800", color: Colors.textPrimary },
-  weatherSub: { fontSize: 11, fontWeight: "700", color: Colors.textSecond, marginTop: 2 },
-  weatherTag: {
-    fontSize: 10,
-    fontWeight: "900",
-    color: Colors.info,
-    backgroundColor: "#EAF3FF",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    overflow: "hidden",
-  },
-  weatherTagPast: {
-    color: Colors.textSecond,
-    backgroundColor: Colors.bg,
-  },
-  weatherUpdateBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    minWidth: 66,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    backgroundColor: "#FFF3EE",
-  },
-  weatherUpdateText: {
-    fontSize: 11,
-    fontWeight: "900",
-    color: Colors.primary,
-  },
-  actions: {
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 20,
-    marginBottom: 20,
-  },
-  actionButton: {
-    flex: 1,
-    height: 42,
-    borderRadius: 8,
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-  },
-  actionText: {
-    fontSize: 12,
-    fontWeight: "900",
-    color: Colors.primary,
-  },
-  actionButtonActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  actionTextActive: {
-    color: "white",
-  },
-  timelineWrap: {
-    marginHorizontal: 20,
-    backgroundColor: Colors.bg,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
+  weatherBar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingTop: 12 },
+  weatherText: { flex: 1, fontSize: 13, color: Colors.textSecond },
+  weatherTag: { fontSize: 13, color: Colors.textThird },
+  actions: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 14, marginBottom: 20 },
+  actionButton: { flex: 1, height: 44, borderRadius: 22, backgroundColor: Colors.card, alignItems: "center", justifyContent: "center" },
+  actionText: { fontSize: 14, fontWeight: "600", color: Colors.primary },
+  timelineWrap: { paddingHorizontal: 16, backgroundColor: Colors.bg },
+  sectionHeader: { flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 12 },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: "900",
+    fontSize: 22,
+    ...Display,
     color: Colors.textPrimary,
   },
-  imageButton: {
-    height: 32,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    backgroundColor: "#FFF3EE",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  imageButtonText: {
-    fontSize: 12,
-    fontWeight: "900",
-    color: Colors.primary,
-  },
+  imageButtonText: { fontSize: 13, fontWeight: "600", color: Colors.primary },
   primaryButton: {
     height: 46,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingHorizontal: 18,
     backgroundColor: Colors.primary,
     alignItems: "center",
@@ -811,6 +575,6 @@ const styles = StyleSheet.create({
   primaryText: {
     color: "white",
     fontSize: 15,
-    fontWeight: "900",
+    fontWeight: "700",
   },
 });
