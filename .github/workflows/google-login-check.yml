@@ -22,3 +22,17 @@ jobs:
             *) echo "CALLBACK=UNKNOWN" ;;
           esac
           for p in about privacy; do curl -sS "https://nadl2.vercel.app/$p" | grep -o '<title>[^<]*' ; done
+          # 배포된 웹이 새 로그인 코드를 담고 있는지
+          HTML=$(curl -sS -D /tmp/h https://nadl2.vercel.app/login)
+          grep -iE '^(cache-control|age|x-vercel-cache)' /tmp/h
+          JS=$(printf '%s' "$HTML" | grep -oE '/_expo/static/js/web/[^"]+\.js' | head -1)
+          echo "BUNDLE=$JS"
+          curl -sS "https://nadl2.vercel.app$JS" -o /tmp/b.js
+          grep -q 'google-callback' /tmp/b.js && echo "NEW_CODE=yes" || echo "NEW_CODE=no"
+          grep -q "$ID" /tmp/b.js && echo "ID_IN_BUNDLE=yes" || echo "ID_IN_BUNDLE=no"
+          # 구글 계정 선택 화면에 표시되는 이름 (새 주소 / 기존 주소)
+          for cb in "https%3A%2F%2Fnadl2.vercel.app%2Fgoogle-callback&response_type=id_token" "$(printf '%s' "$SUPABASE_URL" | sed 's|:|%3A|;s|/|%2F|g')%2Fauth%2Fv1%2Fcallback&response_type=code"; do
+            curl -sSL -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36" -b /tmp/c -c /tmp/c "https://accounts.google.com/o/oauth2/v2/auth?client_id=$ID&redirect_uri=$cb&scope=openid%20email%20profile&nonce=check&state=check&hl=ko" -o /tmp/g.html -w 'FINAL=%{http_code}\n'
+            echo "SHOWN[$cb]: $(grep -oE '[a-z0-9.-]*(supabase\.co|vercel\.app)|data-app-name="[^"]*"|data-third-party[^>]{0,80}|Nadl2' /tmp/g.html | sort | uniq -c | tr '\n' ';')"
+          done
+          echo "SITE_FILE=$(curl -sS https://nadl2.vercel.app/googlec6bec8100c02d869.html | head -c 80)"
