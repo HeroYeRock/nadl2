@@ -3,6 +3,10 @@
 name: Google login check
 on:
   workflow_dispatch:
+    inputs:
+      client_id:
+        description: 확인할 클라이언트 ID (비우면 Supabase 에 등록된 것)
+        required: false
 permissions: {}
 jobs:
   check:
@@ -10,10 +14,12 @@ jobs:
     timeout-minutes: 5
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      NEW_ID: ${{ inputs.client_id }}
     steps:
       - run: |
           LOC=$(curl -sS -o /dev/null -w '%{redirect_url}' "$SUPABASE_URL/auth/v1/authorize?provider=google")
           ID=$(printf '%s' "$LOC" | grep -oE 'client_id=[^&]+' | cut -d= -f2)
+          [ -z "$NEW_ID" ] || ID="$NEW_ID"
           echo "CLIENT_ID=$ID"
           NEXT=$(curl -sS -o /dev/null -w '%{redirect_url}' "https://accounts.google.com/o/oauth2/v2/auth?client_id=$ID&redirect_uri=https%3A%2F%2Fnadl2.vercel.app%2Fgoogle-callback&response_type=id_token&scope=openid%20email%20profile&nonce=check&state=check")
           case "$NEXT" in
