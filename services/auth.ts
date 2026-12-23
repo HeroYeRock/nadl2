@@ -76,7 +76,7 @@ export function onAuthChange(
 }
 
 export async function signInWithGoogle(): Promise<{ error: string | null }> {
-  if (canUseDirectGoogle()) return startGoogle();
+  if (await canUseDirectGoogle()) return startGoogle();
 
   const redirectTo = getRedirectTo();
 
