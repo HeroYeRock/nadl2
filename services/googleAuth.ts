@@ -22,7 +22,7 @@ const FALLBACK_KEY = "nadl2.google.fallback";
 /** 구글 OAuth 클라이언트 ID (공개 값). */
 const CLIENT_ID = 
   process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ||
-  "1097435333098-4gulhg5eqebde5d9u27bsi8rcc9i5b3k.apps.googleusercontent.com";
+  "63465583060-2ogr4v2d37fhhbloevcargjmgh34orp7.apps.googleusercontent.com";
 
 type Result = { error: string | null };
 
