@@ -2,6 +2,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
+import { canUseDirectGoogle, startGoogle } from "./googleAuth";
 import { supabase } from "./supabase";
 
 // In-app browser 인증 세션이 완료된 후 처리
@@ -75,6 +76,8 @@ export function onAuthChange(
 }
 
 export async function signInWithGoogle(): Promise<{ error: string | null }> {
+  if (canUseDirectGoogle()) return startGoogle();
+
   const redirectTo = getRedirectTo();
 
   // Web 에서는 브라우저가 자동으로 OAuth URL 로 이동 → 콜백 후 Supabase 가 세션 자동 처리

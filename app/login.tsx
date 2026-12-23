@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -168,12 +169,22 @@ export default function LoginScreen() {
             : "이미 계정이 있어요. 로그인"}
         </Text>
       </Pressable>
+      <View style={styles.links}>
+        <Text style={styles.link} onPress={() => Linking.openURL("https://nadl2.vercel.app/about")}>
+          Nadl2 소개
+        </Text>
+        <Text style={styles.link} onPress={() => Linking.openURL("https://nadl2.vercel.app/privacy")}>
+          개인정보처리방침
+        </Text>
+      </View>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  links: { flexDirection: "row", justifyContent: "center", gap: 20 },
+  link: { fontSize: 13, color: Colors.textThird, paddingVertical: 8 },
   form: { width: "100%", maxWidth: 420, alignSelf: "center" },
   art: { borderRadius: 24, overflow: "hidden", marginBottom: 22 },
   screen: {
