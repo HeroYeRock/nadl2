@@ -27,7 +27,7 @@ export function CourseCard({ course, onPress }: { course: Course; onPress?: () =
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
     >
       <View style={{ aspectRatio: 2 }}>
-        <Scene kind={sceneFor(course.destination, course.region)} height="100%" />
+        <Scene kind={sceneFor(course.destination, course.region)} />
       </View>
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={2}>

@@ -147,7 +147,7 @@ export default function NewTripScreen() {
                   style={[styles.regionCard, active && styles.selectedCard]}
                 >
                   <View style={{ aspectRatio: 2.1 }}>
-                    <Scene kind={REGION_SCENE[item.id] ?? "mountain"} height="100%" />
+                    <Scene kind={REGION_SCENE[item.id] ?? "mountain"} />
                   </View>
                   <View style={styles.regionBody}>
                     <Text style={styles.cardTitle}>{item.label}</Text>

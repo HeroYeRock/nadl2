@@ -1,4 +1,5 @@
 import { memo, useId } from "react";
+import { StyleSheet } from "react-native";
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 export type SceneKind = "sea" | "mountain" | "castle" | "tower" | "palace" | "skyline" | "island" | "lantern";
@@ -161,7 +162,8 @@ function Art({ kind, c }: { kind: SceneKind; c: (typeof PALETTES)[Season] }) {
 
 interface Props {
   kind: SceneKind;
-  height: number | `${number}%`;
+  /** 숫자면 그 높이로, 없으면 부모 칸을 채운다 */
+  height?: number;
   season?: Season;
 }
 
@@ -171,7 +173,14 @@ export const Scene = memo(function Scene({ kind, height, season = "base" }: Prop
   const c = PALETTES[season];
   const sky = kind === "castle" || kind === "lantern" ? c.dusk : c.sky;
   return (
-    <Svg width="100%" height={height} viewBox="0 0 300 130" preserveAspectRatio="xMidYMax slice">
+    <Svg
+      width="100%"
+      height={height ?? "100%"}
+      // 부모를 채울 때는 레이아웃에서 빼 둔다. 안드로이드에서는 100% 높이가 부모를 밀어 늘리기 때문.
+      style={height === undefined ? StyleSheet.absoluteFill : undefined}
+      viewBox="0 0 300 130"
+      preserveAspectRatio="xMidYMax slice"
+    >
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={sky[0]} />
