@@ -17,15 +17,22 @@ import { supabase } from "@/services/supabase";
 const WEB_ORIGIN = "https://nadl2.vercel.app";
 const APP_CALLBACK = "nadl2://auth-callback";
 const PENDING_KEY = "nadl2.google.pending";
+const FALLBACK_KEY = "nadl2.google.fallback";
 
-/** 구글 OAuth 클라이언트 ID (공개 값). 비어 있으면 기존 Supabase 방식으로 로그인한다. */
-const CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || "";
+/** 구글 OAuth 클라이언트 ID (공개 값). */
+const CLIENT_ID = 
+  process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ||
+  "1097435333098-4gulhg5eqebde5d9u27bsi8rcc9i5b3k.apps.googleusercontent.com";
 
 type Result = { error: string | null };
 
 /** 구글에 등록된 주소에서만 쓸 수 있다 (Vercel 미리보기 주소 등은 기존 방식) */
-export function canUseDirectGoogle(): boolean {
-  if (!CLIENT_ID) return false;
+export async function canUseDirectGoogle(): Promise<boolean> {
+  // 직전에 Supabase 가 거절했으면 이번 한 번은 기존 방식으로 (로그인이 막히지 않게)
+  if (await AsyncStorage.getItem(FALLBACK_KEY)) {
+    await AsyncStorage.removeItem(FALLBACK_KEY);
+    return false;
+  }
   if (Platform.OS !== "web") return true;
   return window.location.origin === WEB_ORIGIN || window.location.hostname === "localhost";
 }
@@ -65,7 +72,12 @@ async function finish(fragment: string): Promise<Result> {
     return { error: "로그인 정보가 맞지 않아요. 다시 시도해 주세요." };
   }
   const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token, nonce: pending.nonce });
-  return { error: error?.message ?? null };
+  if (error) {
+    console.error("[Nadl2 google]", error.message);
+    await AsyncStorage.setItem(FALLBACK_KEY, "1");
+    return { error: "구글 로그인에 실패했어요. 다시 시도해 주세요." };
+  }
+  return { error: null };
 }
 
 // 같은 콜백이 두 번 처리되지 않게 한 번 시작한 작업을 공유한다
@@ -92,6 +104,8 @@ export function startGoogle(): Promise<Result> {
     }
     const result = await WebBrowser.openAuthSessionAsync(url, APP_CALLBACK);
     if (result.type !== "success" || !result.url) {
+      // 앱으로 돌아오지 못한 경우일 수도 있어 다음 시도는 기존 방식으로
+      await AsyncStorage.setItem(FALLBACK_KEY, "1");
       return { error: result.type === "cancel" || result.type === "dismiss" ? null : "로그인이 취소되었어요" };
     }
     return finishGoogle(result.url.split("#")[1] ?? "");
