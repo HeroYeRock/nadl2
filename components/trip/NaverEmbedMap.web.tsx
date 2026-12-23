@@ -87,7 +87,7 @@ export function NaverEmbedMap({ places, selectedSlot }: Props) {
   if (!CLIENT_ID) {
     return (
       <View style={styles.fallback}>
-        <Text style={styles.fallbackText}>EXPO_PUBLIC_NAVER_MAP_CLIENT_ID 가 설정되어 있지 않아요.</Text>
+        <Text style={styles.fallbackText}>지금은 지도를 불러올 수 없어요.</Text>
       </View>
     );
   }

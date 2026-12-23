@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   box: {
     marginTop: 10,
     padding: 10,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.bg,
     gap: 6,
   },
@@ -94,8 +94,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   sectionLabel: {
-    fontSize: 11,
-    fontWeight: "900",
+    fontSize: 12,
+    fontWeight: "700",
     color: Colors.textSecond,
     marginTop: 1,
   },
@@ -104,6 +104,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textPrimary,
     lineHeight: 17,
-    fontWeight: "700",
+    fontWeight: "500",
   },
 });

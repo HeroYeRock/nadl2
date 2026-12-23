@@ -1,5 +1,6 @@
 import "react-native-gesture-handler";
 import { Stack, useGlobalSearchParams, useRouter, useSegments } from "expo-router";
+import { useFonts } from "expo-font";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState, StatusBar, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -11,6 +12,8 @@ import { useTripStore } from "@/stores/tripStore";
 import type { Session } from "@supabase/supabase-js";
 
 export default function RootLayout() {
+  // 글꼴이 늦게 와도 화면은 먼저 보여준다 (도착하면 제목만 바뀜)
+  useFonts({ Jua_400Regular: require("@expo-google-fonts/jua/400Regular/Jua_400Regular.ttf") });
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const segments = useSegments();
@@ -39,7 +42,7 @@ export default function RootLayout() {
     const first = segments[0];
     const inAuthGroup = first === "login";
     const inCallback = first === "auth-callback";
-    const inShare = first === "share";
+    const inShare = first === "share" || first === "embed";
     const inJoin = first === "join";
 
     // 콜백 라우트는 세션 유무와 무관하게 통과 (OAuth 토큰 처리해야 함)
@@ -93,6 +96,7 @@ export default function RootLayout() {
         <Stack.Screen name="login" />
         <Stack.Screen name="auth-callback" />
         <Stack.Screen name="share" />
+        <Stack.Screen name="embed" />
         <Stack.Screen name="join" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="trip/new" options={{ presentation: "card" }} />

@@ -5,7 +5,7 @@ import type { Place, SlotItem } from "@/types/trip";
 import { haversineKm, usesNaverMap, type TravelMode } from "@/services/maps";
 import { NaverEmbedMap } from "./NaverEmbedMap";
 
-interface Props {
+export interface EmbedMapProps {
   /** 'browse' = 활성 day 전체 동선, 'directions' = 선택된 슬롯으로 가는 경로 */
   mode: "browse" | "directions";
   places: Place[];
@@ -16,6 +16,23 @@ interface Props {
   destination?: string;
   /** 여행 지역. "kr"(국내) 이면 웹에서 네이버 지도로 표시 */
   region?: string;
+}
+
+const WEB_ORIGIN = "https://nadl2.vercel.app";
+
+/** 앱에서 불러올 웹 지도 주소. 지도에 필요한 값만 담는다. */
+function webMapUrl(p: EmbedMapProps): string {
+  const slim = (x: Place) => ({ name: x.name, lat: x.lat, lng: x.lng, placeId: x.placeId });
+  const data = {
+    mode: p.mode,
+    places: p.places.map(slim),
+    selectedSlot: p.selectedSlot?.place ? { place: slim(p.selectedSlot.place) } : undefined,
+    origin: p.origin,
+    travelMode: p.travelMode,
+    destination: p.destination,
+    region: p.region,
+  };
+  return `${WEB_ORIGIN}/embed?d=${encodeURIComponent(JSON.stringify(data))}`;
 }
 
 const MAPS_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY ?? "";
@@ -53,7 +70,7 @@ function placeUrl(place: Pick<Place, "lat" | "lng" | "placeId" | "name">): strin
   return `${base}/place?${params.toString()}`;
 }
 
-function buildEmbedUrl(props: Props): string {
+function buildEmbedUrl(props: EmbedMapProps): string {
   const { mode, places, selectedSlot, origin, travelMode = "transit", destination } = props;
   const base = "https://www.google.com/maps/embed/v1";
 
@@ -108,10 +125,23 @@ function buildEmbedUrl(props: Props): string {
   return `${base}/directions?${params.toString()}`;
 }
 
-export function EmbedMap(props: Props) {
+export function EmbedMap(props: EmbedMapProps) {
+  if (Platform.OS !== "web") {
+    return (
+      <WebView
+        source={{ uri: webMapUrl(props) }}
+        style={{ flex: 1 }}
+        originWhitelist={["https://*"]}
+        nestedScrollEnabled
+        javaScriptEnabled
+        domStorageEnabled
+        androidLayerType="hardware"
+      />
+    );
+  }
+
   // 국내(kr) 일정은 웹에서 네이버 지도로 표시 (Client ID 가 있을 때)
   if (
-    Platform.OS === "web" &&
     usesNaverMap(props.region) &&
     process.env.EXPO_PUBLIC_NAVER_MAP_CLIENT_ID
   ) {
@@ -128,7 +158,7 @@ export function EmbedMap(props: Props) {
     return (
       <View style={styles.fallback}>
         <Text style={styles.fallbackText}>
-          EXPO_PUBLIC_GOOGLE_MAPS_KEY 가 설정되어 있지 않아요.
+          지금은 지도를 불러올 수 없어요.
         </Text>
       </View>
     );
@@ -136,33 +166,14 @@ export function EmbedMap(props: Props) {
 
   const url = buildEmbedUrl(props);
 
-  if (Platform.OS === "web") {
-    const Iframe: any = "iframe";
-    return (
-      <Iframe
-        src={url}
-        style={{
-          width: "100%",
-          height: "100%",
-          border: "0",
-          display: "block",
-        }}
-        allowFullScreen
-        loading="lazy"
-        referrerPolicy="no-referrer-when-downgrade"
-      />
-    );
-  }
-
+  const Iframe: any = "iframe";
   return (
-    <WebView
-      source={{ uri: url }}
-      style={{ flex: 1 }}
-      originWhitelist={["https://*", "http://*"]}
-      javaScriptEnabled
-      domStorageEnabled
-      allowsBackForwardNavigationGestures={false}
-      androidLayerType="hardware"
+    <Iframe
+      src={url}
+      style={{ width: "100%", height: "100%", border: "0", display: "block" }}
+      allowFullScreen
+      loading="lazy"
+      referrerPolicy="no-referrer-when-downgrade"
     />
   );
 }

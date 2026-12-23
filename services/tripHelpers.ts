@@ -78,3 +78,11 @@ export function countTripSlots(trip: Trip): { total: number; filled: number } {
   }
   return { total, filled };
 }
+
+/** 여행 카드에 쓰는 채움 상태 문구 */
+export function tripStatus(trip: Trip): { label: string; done: boolean } {
+  const { total, filled } = countTripSlots(trip);
+  if (total > 0 && filled === total) return { label: "일정 완성", done: true };
+  if (filled === 0) return { label: "아직 비어 있음", done: false };
+  return { label: `${total - filled}칸 비어 있음`, done: false };
+}

@@ -11,7 +11,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Colors } from "@/constants/colors";
+import { Scene } from "@/components/ui/Scene";
+import { Colors, Display, Page } from "@/constants/colors";
 import { badgeFor } from "@/services/popularity";
 import { supabase } from "@/services/supabase";
 
@@ -107,12 +108,13 @@ export default function ExploreScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 18 }]}>
-      <Text style={styles.title}>탐색</Text>
-      <Text style={styles.subtitle}>다른 여행자가 가장 많이 담은 장소</Text>
+      <Text style={[Page, styles.title]}>탐색</Text>
+      <Text style={[Page, styles.subtitle]}>다른 여행자가 가장 많이 담은 장소</Text>
 
       {destinations.length > 0 ? (
         <ScrollView
           horizontal
+          style={[Page, { flexGrow: 0 }]}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chips}
         >
@@ -142,7 +144,7 @@ export default function ExploreScreen() {
       ) : null}
 
       <ScrollView
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[Page, styles.list]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {loading && places.length === 0 ? (
@@ -151,15 +153,14 @@ export default function ExploreScreen() {
           </View>
         ) : places.length === 0 ? (
           <View style={styles.empty}>
-            <View style={styles.emptyIcon}>
-              <Ionicons name="compass-outline" size={28} color={Colors.primary} />
+            <View style={styles.emptyArt}>
+              <Scene kind="island" height={150} />
             </View>
             <Text style={styles.emptyTitle}>
               {activeDestination ? `${activeDestination}에 추가된 장소가 없어요` : "아직 인기 장소가 부족해요"}
             </Text>
             <Text style={styles.emptyCopy}>
-              여러 사용자가 일정에 추가할수록 여기에 모입니다. {"\n"}
-              친구와 함께 사용해보세요.
+              일정에 담은 장소가 늘면 여기에 모여요.
             </Text>
           </View>
         ) : (
@@ -221,8 +222,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bg,
   },
   title: {
-    fontSize: 28,
-    fontWeight: "900",
+    fontSize: 30,
+    ...Display,
     color: Colors.textPrimary,
     paddingHorizontal: 20,
   },
@@ -240,19 +241,19 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
   },
   chipActive: {
-    backgroundColor: Colors.dark,
-    borderColor: Colors.dark,
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
   },
   chipText: {
     fontSize: 12,
     color: Colors.textSecond,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   chipTextActive: {
     color: "white",
@@ -260,7 +261,7 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 120,
+    paddingBottom: 32,
   },
   center: {
     padding: 40,
@@ -271,18 +272,10 @@ const styles = StyleSheet.create({
     paddingVertical: 60,
     alignItems: "center",
   },
-  emptyIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 8,
-    backgroundColor: "#FFF3EE",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
+  emptyArt: { width: 260, borderRadius: 24, overflow: "hidden", marginBottom: 18 },
   emptyTitle: {
     fontSize: 17,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.textPrimary,
     textAlign: "center",
   },
@@ -299,7 +292,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 12,
     backgroundColor: Colors.card,
-    borderRadius: 10,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.border,
     marginBottom: 10,
@@ -307,7 +300,7 @@ const styles = StyleSheet.create({
   rank: {
     width: 32,
     height: 32,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.bg,
     alignItems: "center",
     justifyContent: "center",
@@ -317,7 +310,7 @@ const styles = StyleSheet.create({
   },
   rankText: {
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.textSecond,
   },
   rankTextTop: {
@@ -333,20 +326,20 @@ const styles = StyleSheet.create({
   },
   cardName: {
     fontSize: 15,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.textPrimary,
     flexShrink: 1,
   },
   badge: {
     paddingHorizontal: 5,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 6,
   },
-  badgeRecommend: { backgroundColor: "#FFF3EE" },
-  badgePopular: { backgroundColor: "#FFE8E8" },
+  badgeRecommend: { backgroundColor: Colors.tint },
+  badgePopular: { backgroundColor: Colors.errorTint },
   badgeText: {
-    fontSize: 10,
-    fontWeight: "900",
+    fontSize: 11,
+    fontWeight: "700",
     color: Colors.error,
   },
   cardAddress: {
@@ -361,8 +354,8 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   cardMetaText: {
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.textThird,
-    fontWeight: "700",
+    fontWeight: "500",
   },
 });

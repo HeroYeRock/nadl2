@@ -14,7 +14,8 @@ import {
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CalendarPicker } from "@/components/ui/CalendarPicker";
-import { Colors } from "@/constants/colors";
+import { Scene, type SceneKind } from "@/components/ui/Scene";
+import { Colors, Display, Page } from "@/constants/colors";
 import { REGION_MAP, REGIONS } from "@/constants/regions";
 import {
   arrivalReadyMinutes,
@@ -34,6 +35,8 @@ const THEMES: { id: ThemeId; title: string; desc: string; icon: keyof typeof Ion
   { id: "activity", title: "액티비티", desc: "체험, 쇼핑, 야간 일정 중심", icon: "walk-outline", color: Colors.activity },
   { id: "nature", title: "힐링", desc: "산책, 공원, 여유로운 루트 중심", icon: "leaf-outline", color: Colors.food },
 ];
+
+const REGION_SCENE: Record<string, SceneKind> = { kr: "island", jp: "tower", cn: "palace", tw: "lantern", us: "skyline" };
 
 const STEPS = ["지역", "목적지", "기간", "교통편", "테마", "확인"];
 
@@ -124,7 +127,7 @@ export default function NewTripScreen() {
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.kicker}>새 여행</Text>
-          <Text style={styles.title}>{STEPS[step]} 설정</Text>
+          <Text style={styles.title}>{step === STEPS.length - 1 ? "이대로 만들까요?" : `${STEPS[step]} 설정`}</Text>
         </View>
       </View>
 
@@ -132,7 +135,7 @@ export default function NewTripScreen() {
         <Animated.View style={[styles.progressFill, progressStyle]} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[Page, styles.content]} keyboardShouldPersistTaps="handled">
         {step === 0 ? (
           <View style={styles.grid}>
             {REGIONS.filter((item) => item.id !== "all").map((item) => {
@@ -143,9 +146,13 @@ export default function NewTripScreen() {
                   onPress={() => setRegion(item.id as RegionId)}
                   style={[styles.regionCard, active && styles.selectedCard]}
                 >
-                  <Text style={styles.regionCode}>{item.flag}</Text>
-                  <Text style={styles.cardTitle}>{item.label}</Text>
-                  <Text style={styles.cardDesc}>{item.popularCities.slice(0, 3).join(", ")}</Text>
+                  <View style={{ aspectRatio: 2.1 }}>
+                    <Scene kind={REGION_SCENE[item.id] ?? "mountain"} height="100%" />
+                  </View>
+                  <View style={styles.regionBody}>
+                    <Text style={styles.cardTitle}>{item.label}</Text>
+                    <Text style={styles.cardDesc}>{item.popularCities.slice(0, 3).join(", ")}</Text>
+                  </View>
                 </Pressable>
               );
             })}
@@ -307,6 +314,7 @@ export default function NewTripScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+        <View style={[Page, styles.footerRow]}>
         {step > 0 ? (
           <Pressable onPress={() => setStep((value) => value - 1)} style={styles.secondaryButton}>
             <Text style={styles.secondaryText}>이전</Text>
@@ -314,8 +322,8 @@ export default function NewTripScreen() {
         ) : null}
         <Pressable disabled={!canGoNext} onPress={next} style={[styles.primaryButton, !canGoNext && styles.disabledButton]}>
           <Text style={styles.primaryText}>{step === STEPS.length - 1 ? "여행 만들기" : "다음"}</Text>
-          <Ionicons name="chevron-forward" size={18} color="white" />
         </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -395,13 +403,13 @@ function FlightStep({
           <View style={flightStyles.noteBox}>
             <Ionicons name="information-circle-outline" size={16} color={Colors.textSecond} />
             <Text style={flightStyles.noteText}>
-              AI 추천은 도착 후 호텔 도착 시각 이후 슬롯과 출발 권장 시각 이전 슬롯만 채워요.
+              AI 추천은 도착 후 호텔 도착 시각 이후 칸과 출발 권장 시각 이전 칸만 채워요.
             </Text>
           </View>
         </>
       ) : (
         <Text style={flightStyles.skipNote}>
-          교통편 시간을 반영하지 않으면 모든 슬롯에 일정을 채웁니다. 나중에 편집 화면에서도 바꿀 수 있어요.
+          교통편 시간을 반영하지 않으면 모든 칸에 일정을 채웁니다. 나중에 편집 화면에서도 바꿀 수 있어요.
         </Text>
       )}
     </View>
@@ -450,7 +458,7 @@ const flightStyles = StyleSheet.create({
   toggleChip: {
     flex: 1,
     height: 42,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -458,12 +466,12 @@ const flightStyles = StyleSheet.create({
     justifyContent: "center",
   },
   toggleChipActive: {
-    backgroundColor: Colors.dark,
-    borderColor: Colors.dark,
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
   },
   toggleText: {
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.textSecond,
   },
   toggleTextActive: {
@@ -475,18 +483,18 @@ const flightStyles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    backgroundColor: "#FFF7F3",
-    borderRadius: 8,
+    backgroundColor: Colors.tint,
+    borderRadius: 12,
     marginBottom: 18,
   },
   airportText: {
     fontSize: 13,
     color: Colors.primary,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   fieldLabel: {
     fontSize: 14,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.textPrimary,
     marginBottom: 8,
   },
@@ -502,22 +510,22 @@ const flightStyles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 50,
     width: 130,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.card,
   },
   timeInput: {
     flex: 1,
-    fontSize: 18,
-    fontWeight: "800",
+    fontSize: 20,
+    ...Display,
     color: Colors.textPrimary,
   },
   hint: {
     flex: 1,
     fontSize: 12,
     color: Colors.textSecond,
-    fontWeight: "700",
+    fontWeight: "500",
   },
   noteBox: {
     flexDirection: "row",
@@ -525,7 +533,7 @@ const flightStyles = StyleSheet.create({
     gap: 6,
     marginTop: 18,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.bg,
   },
   noteText: {
@@ -557,7 +565,7 @@ const styles = StyleSheet.create({
   backButton: {
     width: 38,
     height: 38,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.bg,
     alignItems: "center",
     justifyContent: "center",
@@ -568,12 +576,12 @@ const styles = StyleSheet.create({
   kicker: {
     fontSize: 12,
     color: Colors.primary,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   title: {
-    fontSize: 22,
+    fontSize: 24,
     color: Colors.textPrimary,
-    fontWeight: "900",
+    ...Display,
     marginTop: 2,
   },
   progressTrack: {
@@ -594,27 +602,23 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   regionCard: {
-    width: "48%",
-    minHeight: 116,
-    borderRadius: 8,
+    flexGrow: 1,
+    flexBasis: 150,
+    maxWidth: "49%",
+    borderRadius: 20,
+    overflow: "hidden",
     backgroundColor: Colors.card,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderWidth: 2,
+    borderColor: Colors.card,
   },
   selectedCard: {
     borderColor: Colors.primary,
-    backgroundColor: "#FFF7F3",
+    backgroundColor: Colors.tint,
   },
-  regionCode: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: Colors.primary,
-    marginBottom: 10,
-  },
+  regionBody: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14 },
   cardTitle: {
     fontSize: 16,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.textPrimary,
   },
   cardDesc: {
@@ -625,7 +629,7 @@ const styles = StyleSheet.create({
   },
   inputBox: {
     height: 52,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.card,
     paddingHorizontal: 14,
     flexDirection: "row",
@@ -646,7 +650,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   quickChip: {
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -656,14 +660,14 @@ const styles = StyleSheet.create({
   quickText: {
     fontSize: 13,
     color: Colors.textSecond,
-    fontWeight: "800",
+    fontWeight: "600",
   },
   suggestion: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     backgroundColor: Colors.card,
-    borderRadius: 8,
+    borderRadius: 12,
     padding: 12,
     marginTop: 10,
   },
@@ -672,7 +676,7 @@ const styles = StyleSheet.create({
   },
   suggestionTitle: {
     fontSize: 14,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.textPrimary,
   },
   suggestionDesc: {
@@ -682,7 +686,7 @@ const styles = StyleSheet.create({
   },
   calendarCard: {
     marginTop: 14,
-    borderRadius: 12,
+    borderRadius: 16,
     backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -696,18 +700,18 @@ const styles = StyleSheet.create({
   },
   selectedDateText: {
     fontSize: 14,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.textPrimary,
   },
   selectedDurationText: {
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "600",
     color: Colors.primary,
   },
   rangeHint: {
     fontSize: 13,
     color: Colors.textSecond,
-    fontWeight: "700",
+    fontWeight: "500",
     lineHeight: 19,
     marginBottom: 4,
   },
@@ -715,7 +719,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   themeCard: {
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -727,7 +731,7 @@ const styles = StyleSheet.create({
   themeIcon: {
     width: 46,
     height: 46,
-    borderRadius: 8,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -735,15 +739,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   summaryCard: {
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: Colors.card,
     padding: 18,
     borderWidth: 1,
     borderColor: Colors.border,
   },
   summaryTitle: {
-    fontSize: 24,
-    fontWeight: "900",
+    fontSize: 26,
+    ...Display,
     color: Colors.textPrimary,
     marginBottom: 16,
   },
@@ -757,22 +761,22 @@ const styles = StyleSheet.create({
   summaryLabel: {
     fontSize: 14,
     color: Colors.textSecond,
-    fontWeight: "700",
+    fontWeight: "500",
   },
   summaryValue: {
     fontSize: 14,
     color: Colors.textPrimary,
-    fontWeight: "900",
+    fontWeight: "700",
   },
   tipBox: {
     marginTop: 16,
-    borderRadius: 8,
-    backgroundColor: "#FFF7F3",
+    borderRadius: 12,
+    backgroundColor: Colors.tint,
     padding: 12,
   },
   tipTitle: {
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.primary,
     marginBottom: 6,
   },
@@ -790,12 +794,11 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.96)",
     borderTopWidth: 1,
     borderTopColor: Colors.border,
-    flexDirection: "row",
-    gap: 10,
   },
+  footerRow: { flexDirection: "row", gap: 10 },
   secondaryButton: {
     height: 50,
-    borderRadius: 8,
+    borderRadius: 25,
     paddingHorizontal: 18,
     alignItems: "center",
     justifyContent: "center",
@@ -803,13 +806,13 @@ const styles = StyleSheet.create({
   },
   secondaryText: {
     fontSize: 15,
-    fontWeight: "900",
+    fontWeight: "700",
     color: Colors.textSecond,
   },
   primaryButton: {
     flex: 1,
     height: 50,
-    borderRadius: 8,
+    borderRadius: 25,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
@@ -822,6 +825,6 @@ const styles = StyleSheet.create({
   primaryText: {
     fontSize: 15,
     color: "white",
-    fontWeight: "900",
+    fontWeight: "700",
   },
 });

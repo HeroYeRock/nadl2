@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Colors } from "@/constants/colors";
+import { Colors, Display } from "@/constants/colors";
 import {
   arrivalReadyMinutes,
   departureCutoffMinutes,
@@ -148,9 +148,9 @@ export function FlightTimeSheet({ visible, destination, arrivalTime, departureTi
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
-  sheet: { backgroundColor: Colors.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 10 },
+  sheet: { backgroundColor: Colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 18, fontWeight: "900", color: Colors.textPrimary },
+  title: { fontSize: 20, ...Display, color: Colors.textPrimary },
   close: {
     width: 34,
     height: 34,
@@ -165,42 +165,42 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 4,
     height: 40,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.card,
     alignItems: "center",
     justifyContent: "center",
   },
-  chipActive: { backgroundColor: Colors.dark, borderColor: Colors.dark },
-  chipText: { fontSize: 13, fontWeight: "900", color: Colors.textSecond },
+  chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  chipText: { fontSize: 13, fontWeight: "700", color: Colors.textSecond },
   chipTextActive: { color: "white" },
-  airport: { fontSize: 13, fontWeight: "800", color: Colors.primary },
-  label: { fontSize: 14, fontWeight: "900", color: Colors.textPrimary, marginTop: 4 },
+  airport: { fontSize: 13, fontWeight: "600", color: Colors.primary },
+  label: { fontSize: 14, fontWeight: "700", color: Colors.textPrimary, marginTop: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   input: {
     width: 120,
     height: 48,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.card,
     paddingHorizontal: 14,
-    fontSize: 18,
-    fontWeight: "800",
+    fontSize: 20,
+    ...Display,
     color: Colors.textPrimary,
   },
   inputError: { borderColor: Colors.error },
-  hint: { flex: 1, fontSize: 12, fontWeight: "700", color: Colors.textSecond },
+  hint: { flex: 1, fontSize: 12, fontWeight: "500", color: Colors.textSecond },
   error: { fontSize: 12, color: Colors.error },
   note: { fontSize: 12, color: Colors.textSecond, lineHeight: 17 },
   saveBtn: {
     height: 48,
-    borderRadius: 10,
+    borderRadius: 16,
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 6,
   },
-  saveText: { color: "white", fontSize: 15, fontWeight: "900" },
+  saveText: { color: "white", fontSize: 15, fontWeight: "700" },
 });
