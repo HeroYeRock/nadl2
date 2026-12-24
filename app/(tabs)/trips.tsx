@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { Alert, FlatList, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TripCard } from "@/components/home/TripCard";
+import { useTabBarSpace } from "@/components/ui/FloatingTabBar";
 import { Colors, Display, Page } from "@/constants/colors";
 import { useTripStore } from "@/stores/tripStore";
 
@@ -21,6 +22,7 @@ function confirmDelete(title: string, shared: boolean): Promise<boolean> {
 }
 
 export default function TripsScreen() {
+  const tabSpace = useTabBarSpace();
   const insets = useSafeAreaInsets();
   const columns = useWindowDimensions().width >= 700 ? 2 : 1;
   const trips = useTripStore((state) => state.trips);
@@ -44,7 +46,7 @@ export default function TripsScreen() {
           style={Page}
           data={trips}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingBottom: tabSpace }]}
           renderItem={({ item }) => (
             <View style={{ flex: 1, maxWidth: columns > 1 ? "49%" : "100%" }}>
             <TripCard
@@ -84,7 +86,6 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingHorizontal: 20,
-    paddingBottom: 32,
     gap: 14,
   },
   empty: {
