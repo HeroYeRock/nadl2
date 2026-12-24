@@ -18,6 +18,7 @@ import { PlaceInsights } from "@/components/trip/PlaceInsights";
 import { DayTabs } from "@/components/ui/DayTabs";
 import { sceneFor } from "@/components/ui/Scene";
 import { RoundButton, TripHero } from "@/components/ui/TripHero";
+import { goBack } from "@/services/nav";
 import { Colors, Display, Page } from "@/constants/colors";
 import { durationLabelKo } from "@/services/dates";
 import { REGION_MAP } from "@/constants/regions";
@@ -155,7 +156,7 @@ export default function TimelineScreen() {
         sub={`${region?.label ?? "여행"}, ${durationLabelKo(trip.duration)}`}
         height={140}
         slim
-        onBack={() => router.back()}
+        onBack={() => goBack()}
         actions={
           <RoundButton
             icon="create-outline"

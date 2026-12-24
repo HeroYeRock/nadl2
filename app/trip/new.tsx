@@ -15,6 +15,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CalendarPicker } from "@/components/ui/CalendarPicker";
 import { Scene, type SceneKind } from "@/components/ui/Scene";
+import { goBack } from "@/services/nav";
 import { Colors, Display, Page } from "@/constants/colors";
 import { REGION_MAP, REGIONS } from "@/constants/regions";
 import {
@@ -122,7 +123,7 @@ export default function NewTripScreen() {
   return (
     <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable onPress={() => goBack("/")} style={styles.backButton}>
           <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
         </Pressable>
         <View style={styles.headerText}>
