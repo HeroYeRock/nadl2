@@ -13,6 +13,7 @@ import { CourseCard, type Course } from "@/components/home/CourseCard";
 import { TripCard } from "@/components/home/TripCard";
 import { sceneFor } from "@/components/ui/Scene";
 import { TripHero } from "@/components/ui/TripHero";
+import { useTabBarSpace } from "@/components/ui/FloatingTabBar";
 import { Colors, Display, Page } from "@/constants/colors";
 import { REGIONS } from "@/constants/regions";
 import { generateCourseTrip, type CourseProgress } from "@/services/aiCourse";
@@ -47,6 +48,7 @@ const COURSES: Course[] = [
 ];
 
 export default function HomeScreen() {
+  const tabSpace = useTabBarSpace();
   const trips = useTripStore((state) => state.trips);
   const [region, setRegion] = useState("all");
   const [progress, setProgress] = useState<(CourseProgress & { course: Course }) | null>(null);
@@ -87,7 +89,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: tabSpace }}>
         {next ? (
           <TripHero
             scene={sceneFor(next.destination, next.region, next.transport)}

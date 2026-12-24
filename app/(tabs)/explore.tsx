@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Scene } from "@/components/ui/Scene";
+import { useTabBarSpace } from "@/components/ui/FloatingTabBar";
 import { Colors, Display, Page } from "@/constants/colors";
 import { badgeFor } from "@/services/popularity";
 import { supabase } from "@/services/supabase";
@@ -30,6 +31,7 @@ interface DestinationGroup {
 }
 
 export default function ExploreScreen() {
+  const tabSpace = useTabBarSpace();
   const insets = useSafeAreaInsets();
   const [places, setPlaces] = useState<PopularPlace[]>([]);
   const [destinations, setDestinations] = useState<DestinationGroup[]>([]);
@@ -144,7 +146,7 @@ export default function ExploreScreen() {
       ) : null}
 
       <ScrollView
-        contentContainerStyle={[Page, styles.list]}
+        contentContainerStyle={[Page, styles.list, { paddingBottom: tabSpace }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {loading && places.length === 0 ? (
@@ -261,7 +263,6 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 32,
   },
   center: {
     padding: 40,
