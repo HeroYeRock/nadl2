@@ -14,6 +14,7 @@ import { TimelineItem } from "@/components/trip/TimelineItem";
 import { DayTabs } from "@/components/ui/DayTabs";
 import { sceneFor } from "@/components/ui/Scene";
 import { RoundButton, TripHero } from "@/components/ui/TripHero";
+import { goBack } from "@/services/nav";
 import { Colors, Display, Page } from "@/constants/colors";
 import { REGION_MAP } from "@/constants/regions";
 import { useAIRecommend } from "@/hooks/useAIRecommend";
@@ -234,7 +235,7 @@ export default function TripDetailScreen() {
           scene={sceneFor(trip.destination, trip.region, trip.transport)}
           title={trip.title}
           sub={`${region?.label ?? "여행"}, ${durationLabelKo(trip.duration)}`}
-          onBack={() => router.back()}
+          onBack={() => goBack()}
           actions={
             <>
               <RoundButton icon="people-outline" label="함께 편집" onPress={() => setCollabOpen(true)} />
